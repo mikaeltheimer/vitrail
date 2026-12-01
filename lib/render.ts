@@ -7,7 +7,7 @@ import type { ImageCache } from './images'
 import { UNIVERSE_RADIUS, hydrateTiles, seedFromIds, type Tile, type TilingItem } from './tiling'
 import { computeTiling } from './tilingClient'
 import { currentAffichage, type Affichage } from './affichages'
-import { computeBubbleData, drawBubbleRim } from './affichages/bulles'
+import { BUBBLE_MAX_REVEAL, computeBubbleData, drawBubbleRim } from './affichages/bulles'
 import type { Piece } from './types'
 
 // ── Pavage ────────────────────────────────────────────────────────────────────
@@ -188,6 +188,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, s: Scene) {
       let reveal = focused ? 1 : Math.min(1, Math.max(0, (sidePx - CONFIG.photoColorFromPx) / (CONFIG.photoColorToPx - CONFIG.photoColorFromPx)))
       // Morceau sorti avec du texte dessus : on garde le voile coloré du vitrail sur la photo, pour que le texte reste lisible
       if (piece?.rows && avatar) reveal = 1 - LIFT_VEIL * (s.labelAlpha ?? 1)
+      // Bulles : la photo garde toujours le voile coloré, même de près (sinon la bulle redevient un simple rond)
+      if (bubbles) reveal = Math.min(reveal, BUBBLE_MAX_REVEAL)
       const staged = s.stageId === id
       const colors = glassColors(piece?.color ?? FALLBACK_GLASS, id)
       drawGlassTile(ctx, tile, {

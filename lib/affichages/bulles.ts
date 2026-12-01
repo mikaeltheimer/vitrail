@@ -20,6 +20,12 @@ const GAP = 7
 /** Nombre de côtés du polygone d'une bulle (chemin, mini-cartes, photo découpée). */
 const SIDES = 64
 const PASSES = 260
+/**
+ * Part de la vraie photo (en couleurs) sur une bulle, au plus, même de près ou sélectionnée. Le reste est la photo
+ * peinte dans la couleur du verre : c'est ce voile qui fait la bulle. (Vitrail : jusqu'à 1, la vraie photo.)
+ * La fiche du donateur, à côté, montre toujours la vraie photo.
+ */
+export const BUBBLE_MAX_REVEAL = 0.25
 
 function circlePoly(cx: number, cy: number, r: number): Point[] {
   const p: Point[] = []
@@ -183,11 +189,15 @@ export function drawBubbleRim(ctx: CanvasRenderingContext2D, tile: Tile, colors:
 // ---------- Ambiance « espace » ----------
 
 interface Star {
-  x: number // position relative au disque, de -2 à 2 (en rayons)
-  y: number
+  u: number // position dans un carreau de ciel (0 à 1), répété sur tout l'écran
+  v: number
   s: number
   ph: number
 }
+/** Côté du carreau de ciel, en px : les étoiles se répètent tous les SKY_TILE px. */
+const SKY_TILE = 900
+/** Les étoiles suivent la caméra beaucoup moins vite que les bulles (profondeur). */
+const SKY_PARALLAX = 0.12
 interface Sheen {
   x: number
   y: number
@@ -221,28 +231,40 @@ export class SpaceAmbience {
     if (A > 0) this.dom = [r / A, g / A, b / A]
     if (this.stars.length === 0) {
       const rand = mulberry32(7)
-      for (let i = 0; i < 140; i++) this.stars.push({ x: rand() * 4 - 2, y: rand() * 4 - 2, s: 0.4 + rand() * 1.1, ph: rand() * 6.2832 })
+      for (let i = 0; i < 110; i++) this.stars.push({ u: rand(), v: rand(), s: 0.4 + rand() * 1.1, ph: rand() * 6.2832 })
     }
   }
 
-  /** Derrière les bulles : halo et étoiles. `a` = intensité (0 quand on zoome). */
+  /**
+   * Derrière les bulles : le ciel, à tous les niveaux de zoom. Les étoiles sont posées sur l'écran (pas dans le monde) :
+   * elles ne s'écartent pas quand on zoome et glissent un peu quand on se déplace. Le halo de la couleur dominante,
+   * lui, suit l'ambiance (`a`, 0 quand on zoome).
+   */
   drawBehind(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, W: number, H: number, a: number, now: number, _dt: number, reduced: boolean) {
-    if (a <= 0) return
-    const [dr, dg, db] = this.dom.map(Math.round)
-    const halo = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 1.9)
-    halo.addColorStop(0, `rgba(${dr},${dg},${db},${0.16 * a})`)
-    halo.addColorStop(1, `rgba(${dr},${dg},${db},0)`)
-    ctx.fillStyle = halo
-    ctx.fillRect(0, 0, W, H)
+    if (a > 0) {
+      const [dr, dg, db] = this.dom.map(Math.round)
+      const halo = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 1.9)
+      halo.addColorStop(0, `rgba(${dr},${dg},${db},${0.16 * a})`)
+      halo.addColorStop(1, `rgba(${dr},${dg},${db},0)`)
+      ctx.fillStyle = halo
+      ctx.fillRect(0, 0, W, H)
+    }
+    const T = SKY_TILE
+    const mod = (v: number) => ((v % T) + T) % T
+    const ox = mod((cx - W / 2) * SKY_PARALLAX)
+    const oy = mod((cy - H / 2) * SKY_PARALLAX)
     for (const st of this.stars) {
-      const x = cx + st.x * r
-      const y = cy + st.y * r
-      if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue
       const tw = reduced ? 0.7 : 0.55 + 0.45 * Math.sin(now * 0.0009 + st.ph)
-      ctx.fillStyle = `rgba(255,246,228,${0.45 * tw * a})`
-      ctx.beginPath()
-      ctx.arc(x, y, st.s, 0, 6.2832)
-      ctx.fill()
+      ctx.fillStyle = `rgba(255,246,228,${0.45 * tw})`
+      for (let x = mod(st.u * T + ox) - T; x < W + 4; x += T) {
+        if (x < -4) continue
+        for (let y = mod(st.v * T + oy) - T; y < H + 4; y += T) {
+          if (y < -4) continue
+          ctx.beginPath()
+          ctx.arc(x, y, st.s, 0, 6.2832)
+          ctx.fill()
+        }
+      }
     }
   }
 

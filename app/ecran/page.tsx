@@ -35,6 +35,7 @@ import { ensureFonts } from '@/lib/fonts'
 import { drawGlassTile, glassColors, type GlassColors } from '@/lib/glass'
 import { currentAffichage } from '@/lib/affichages'
 import { drawVolume, makeAmbience } from '@/lib/affichages/ambiance'
+import { BUBBLE_MAX_REVEAL } from '@/lib/affichages/bulles'
 import { ImageCache } from '@/lib/images'
 import { drawScene, paintInitials, pieceMap, tilePieces, UNIVERSE_RADIUS, type PieceMap } from '@/lib/render'
 import { hitTile, type Tile } from '@/lib/tiling'
@@ -690,7 +691,7 @@ export default function Ecran() {
           ctx.fill(tile.path)
           ctx.restore()
           const avatar = info?.photoUrl ? images.peek(info.photoUrl) : null
-          drawGlassTile(ctx, tile, { colors: glassColors(color, tile.id), sizePx: tile.equivRadius * z * sc * 1.7725, zoom: z * sc, avatar, reveal: 1, dim: 1, hovered: false, lead: currentAffichage() !== 'bulles' })
+          drawGlassTile(ctx, tile, { colors: glassColors(color, tile.id), sizePx: tile.equivRadius * z * sc * 1.7725, zoom: z * sc, avatar, reveal: currentAffichage() === 'bulles' ? BUBBLE_MAX_REVEAL : 1, dim: 1, hovered: false, lead: currentAffichage() !== 'bulles' })
           if (!avatar) paintInitials(ctx, tile, info, z * sc)
         }
         {
