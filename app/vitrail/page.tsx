@@ -27,8 +27,9 @@ import { useIdentity, useOrg } from '@/lib/useOrg'
 import { useMoney, useOrdinal, useSceneText } from '@/lib/useI18n'
 import { ensureFonts } from '@/lib/fonts'
 import { glassColors, type GlassColors } from '@/lib/glass'
-import { currentAffichage } from '@/lib/affichages'
+import { currentAffichage, frameExtent } from '@/lib/affichages'
 import { drawVolume, makeAmbience } from '@/lib/affichages/ambiance'
+import { drawGalaxyHighlight } from '@/lib/affichages/galaxie'
 import { useEscape } from '@/lib/useEscape'
 import { ImageCache } from '@/lib/images'
 import { drawScene, pieceMap, tilePieces, UNIVERSE_RADIUS, type PieceMap } from '@/lib/render'
@@ -302,7 +303,11 @@ function Vitrail() {
     let previewSeq = 0
     let framing: 'place' | 'detail' = 'place'
 
-    const homeCam = (): Cam => ({ x: 0, y: 0, zoom: (Math.min(w.W, w.H) * ROSACE_FRAME) / 2 / UNIVERSE_RADIUS })
+    const homeCam = (): Cam => {
+      // Ce qu'il faut cadrer : le disque du vitrail ou des bulles, l'ellipse de la galaxie (lib/affichages)
+      const [rx, ry] = frameExtent(currentAffichage(), UNIVERSE_RADIUS)
+      return { x: 0, y: 0, zoom: (Math.min(w.W / rx, w.H / ry) * ROSACE_FRAME) / 2 }
+    }
     const toWorld = (sx: number, sy: number) => ({ x: (sx - w.W / 2) / w.cam.zoom + w.cam.x, y: (sy - w.H / 2) / w.cam.zoom + w.cam.y })
     const local = (e: { clientX: number; clientY: number }) => {
       const r = canvas.getBoundingClientRect()
@@ -606,6 +611,19 @@ function Vitrail() {
     const hexA = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`
     const drawHighlights = (now: number) => {
       const z = w.cam.zoom
+      if (currentAffichage() === 'galaxie') {
+        // Galaxie : l'étoile choisie scintille (aucun anneau qui passerait sur le nom ou la photo)
+        ctx.setTransform(w.dpr, 0, 0, w.dpr, 0, 0)
+        const view = { scale: z, ox: w.W / 2 - w.cam.x * z, oy: w.H / 2 - w.cam.y * z }
+        const star = (id: string, strong: boolean) => {
+          const tile = w.tiles.get(id)
+          if (tile) drawGalaxyHighlight(ctx, tile, glassColors(w.pieces.get(id)?.color ?? '#ffffff', id).rgb, view, now, strong, reduced)
+        }
+        if (w.hovered && w.hovered !== w.selected) star(w.hovered, false)
+        if (w.spot && !w.selected) star(w.spot, false)
+        if (w.selected) star(w.selected, true)
+        return
+      }
       ctx.setTransform(w.dpr * z, 0, 0, w.dpr * z, w.dpr * (w.W / 2 - w.cam.x * z), w.dpr * (w.H / 2 - w.cam.y * z))
       ctx.lineJoin = 'round'
       const pulse = Math.sin(now / 330) * 0.5 + 0.5

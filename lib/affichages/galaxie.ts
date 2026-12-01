@@ -18,12 +18,19 @@ import type { GlassColors } from '../glass'
 /** Pas de la spirale (unités arbitraires ; la galaxie est remise à l'échelle du disque ensuite). */
 const C = 10
 /**
- * Enroulement : angle = TWIST × ln(1 + √rang / 4). Il croît lentement : environ 0,7 tour pour 200 dons, 1 tour pour
- * 800. Plus enroulés, les bras se lisent comme des anneaux.
+ * Enroulement : angle = TWIST × ln(1 + √rang / 4). Il croît lentement : environ 3/4 de tour pour 200 dons, 1 pour 800.
+ * Plus enroulée, vue de 3/4, elle se lit comme un anneau. Bras larges (ARM_WIDTH) : moins de vide entre eux.
  */
-const TWIST = 3
+const TWIST = 3.1
+const ARM_WIDTH = 2.7
 /** Part des étoiles posées hors des bras, dans le disque (le « corps » de la galaxie). */
-const HALO = 0.16
+const HALO = 0.2
+/**
+ * Vue de 3/4 : le disque de la galaxie est incliné (hauteur × TILT). Les étoiles du bas (plus proches) sont un peu plus
+ * grandes que celles du haut (plus loin) : DEPTH = écart de taille entre l'avant et l'arrière.
+ */
+export const TILT = 0.52
+const DEPTH = 0.24
 const SIDES = 32
 
 function hashId(id: string): number {
@@ -69,12 +76,20 @@ export function computeGalaxyData(items: TilingItem[]): TileData[] {
       th = turn + arm * Math.PI + TWIST * Math.log(1 + s / 4)
       // Bras épais : écart d'angle plus fort près du centre, écart radial modéré
       th += (rand() - 0.5) * 0.7 / (1 + s * 0.18)
-      rr += (rand() - 0.5) * C * 1.6
+      rr += (rand() - 0.5) * C * ARM_WIDTH
     }
     rr = Math.max(C * 0.4, rr)
     x[i] = Math.cos(th) * rr
     y[i] = Math.sin(th) * rr
   })
+  // Profondeur (avant de l'incliner) : -1 au fond (haut), +1 devant (bas)
+  let maxY = 1e-9
+  for (let i = 0; i < n; i++) maxY = Math.max(maxY, Math.abs(y[i]))
+  const depth = new Float64Array(n)
+  for (let i = 0; i < n; i++) {
+    depth[i] = y[i] / maxY
+    y[i] *= TILT
+  }
 
   // Espacement minimal entre voisines (quelques passes locales) : sinon deux étoiles presque confondues auraient une zone
   // de clic minuscule. Chaque étoile ne bouge qu'à cause de ses voisines : un nouveau don au bout d'un bras ne touche pas
@@ -91,7 +106,7 @@ export function computeGalaxyData(items: TilingItem[]): TileData[] {
     }
     return gr
   }
-  const MIN = C * 0.6
+  const MIN = C * 0.55
   for (let pass = 0; pass < 24; pass++) {
     const gr = buildGrid()
     let moved = 0
@@ -144,7 +159,7 @@ export function computeGalaxyData(items: TilingItem[]): TileData[] {
     const cy = y[i] * sc
     const hit = Math.max(nn[i] * 0.5 * sc, 0.5)
     // Taille de l'étoile : ∝ √(poids / moyenne), bornée
-    const star = C * sc * 0.16 * Math.min(2.4, Math.max(0.55, Math.sqrt(Math.max(it.weight, 0) / meanW)))
+    const star = C * sc * 0.16 * Math.min(2.4, Math.max(0.55, Math.sqrt(Math.max(it.weight, 0) / meanW))) * (1 + DEPTH * 0.5 * depth[i])
     return {
       id: it.id,
       poly: circlePoly(cx, cy, hit),
@@ -184,6 +199,81 @@ export interface GalaxyScene {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+/**
+ * Taille d'une étoile à l'écran (rayon du cœur, en px). De loin, un point de lumière (elle grossit moins vite que le
+ * zoom) ; de près, elle grandit avec le reste, pour ne pas devenir un simple point au milieu du vide.
+ */
+export function starSizePx(t: Tile, scale: number, u = 1): number {
+  const raw = Math.sqrt(t.area / Math.PI) * scale
+  return clamp(Math.max(Math.sqrt(raw) * 1.15, raw * 0.45), 0.9, 22) * u
+}
+
+/**
+ * Une étoile : halo de sa couleur, cœur blanc ; de près, quatre aigrettes fines (comme sur une photo d'étoile).
+ * `sparkle` (0 à 1) : éclat de l'étoile choisie (cœur plus grand, aigrettes plus longues) ; `phase` les fait tourner
+ * et respirer quand la page anime le scintillement.
+ */
+export function paintStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: [number, number, number], dim: number, sparkle: number, phase: number, u = 1) {
+  const c = rgb.map(Math.round)
+  const k = 1 + sparkle * (0.35 + 0.2 * Math.sin(phase * 2.1))
+  const R = r * k
+  const glowMul = 4.5 - 1.5 * smooth(r, 6 * u, 18 * u)
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, R * glowMul)
+  halo.addColorStop(0, `rgba(${Math.min(255, c[0] + 90)},${Math.min(255, c[1] + 90)},${Math.min(255, c[2] + 90)},${0.85 * dim})`)
+  halo.addColorStop(0.28, `rgba(${c[0]},${c[1]},${c[2]},${(0.42 + 0.2 * sparkle) * dim})`)
+  halo.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`)
+  ctx.fillStyle = halo
+  ctx.beginPath()
+  ctx.arc(x, y, R * glowMul, 0, Math.PI * 2)
+  ctx.fill()
+  // Aigrettes : visibles de près, ou sur l'étoile choisie
+  const spikes = Math.max(smooth(r, 5 * u, 12 * u) * 0.5, sparkle)
+  if (spikes > 0.02) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(Math.PI / 4 + phase * 0.25)
+    ctx.globalCompositeOperation = 'lighter'
+    const len = Math.min(R * (2.8 + 2.2 * sparkle), 64 * u)
+    for (let a = 0; a < 4; a++) {
+      const gr = ctx.createLinearGradient(0, 0, len, 0)
+      gr.addColorStop(0, `rgba(255,250,240,${0.55 * spikes * dim})`)
+      gr.addColorStop(1, 'rgba(255,250,240,0)')
+      ctx.fillStyle = gr
+      ctx.beginPath()
+      ctx.moveTo(0, -R * 0.12)
+      ctx.lineTo(len, 0)
+      ctx.lineTo(0, R * 0.12)
+      ctx.closePath()
+      ctx.fill()
+      ctx.rotate(Math.PI / 2)
+    }
+    ctx.restore()
+  }
+  // Cœur : plus petit, en proportion, sur une grande étoile (sinon c'est un disque blanc, pas une étoile)
+  const coreR = R * (0.62 - 0.3 * smooth(r, 6 * u, 20 * u))
+  const core = ctx.createRadialGradient(x, y, 0, x, y, coreR)
+  core.addColorStop(0, `rgba(255,253,246,${dim})`)
+  core.addColorStop(0.6, `rgba(255,250,238,${0.9 * dim})`)
+  core.addColorStop(1, `rgba(${Math.min(255, c[0] + 120)},${Math.min(255, c[1] + 120)},${Math.min(255, c[2] + 120)},0)`)
+  ctx.fillStyle = core
+  ctx.beginPath()
+  ctx.arc(x, y, coreR, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+/**
+ * Mise en valeur animée (pages /vitrail et /ecran) : l'étoile choisie scintille, l'étoile survolée s'éclaire un peu.
+ * Aucun anneau : rien ne passe sur le nom ni sur la photo. Coordonnées écran (transformation : seulement le dpr).
+ */
+export function drawGalaxyHighlight(ctx: CanvasRenderingContext2D, t: Tile, rgb: [number, number, number], view: { scale: number; ox: number; oy: number }, now: number, strong: boolean, reduced: boolean) {
+  const x = t.labelCenter[0] * view.scale + view.ox
+  const y = t.labelCenter[1] * view.scale + view.oy
+  const r = starSizePx(t, view.scale)
+  ctx.save()
+  paintStar(ctx, x, y, r, rgb, 1, strong ? (reduced ? 0.8 : 0.75 + 0.25 * Math.sin(now / 260)) : 0.35, reduced ? 0 : now / 900, 1)
+  ctx.restore()
+}
 const smooth = (v: number, a: number, b: number) => clamp((v - a) / (b - a), 0, 1)
 
 /** Seuils (taille de la zone de clic à l'écran, en px) : nom, médaillon, témoignage. */
@@ -210,43 +300,27 @@ export function drawGalaxy(ctx: CanvasRenderingContext2D, g: GalaxyScene) {
   let ref = Infinity
   for (const t of g.tiles.values()) ref = Math.min(ref, t.equivRadius / 2.2)
   const cellPx = ref * view.scale
+  // Rien de loin (piste B) : les noms n'apparaissent qu'à partir de 1,7 fois le zoom de la vue d'ensemble, quel que soit
+  // le nombre de dons. Vue d'ensemble : l'ellipse de la galaxie cadrée dans le canvas (comme frameExtent).
+  const fit = (Math.min(W / UNIVERSE_RADIUS, H / (UNIVERSE_RADIUS * 0.6)) * 0.9) / 2
+  const zoomK = view.scale / fit
+  const gate = smooth(zoomK, 1.7, 2.3)
+  const medalGate = smooth(zoomK, 2.6, 3.4)
 
   for (const t of g.tiles.values()) {
     const x = t.labelCenter[0] * view.scale + view.ox
     const y = t.labelCenter[1] * view.scale + view.oy
     if (x < -cellPx - 80 || y < -cellPx - 80 || x > W + 80 || y > H + 80) continue
-    // L'étoile grossit avec le zoom, mais bien moins vite que le reste (elle reste un point de lumière)
-    const raw = Math.sqrt(t.area / Math.PI) * view.scale
-    const starPx = clamp(Math.sqrt(raw) * 1.15 * u, 0.9 * u, 9 * u)
+    const starPx = starSizePx(t, view.scale, u)
     visible.push({ t, x, y, cellPx, starPx, d: Math.hypot(x - midX, y - midY) / diag })
   }
 
   // Étoiles
-  ctx.save()
   for (const v of visible) {
-    const c = g.colorsOf(v.t.id).rgb.map(Math.round)
     const dim = g.focusId && g.focusId !== v.t.id ? 0.45 : 1
-    const halo = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, v.starPx * 4.5)
-    halo.addColorStop(0, `rgba(${Math.min(255, c[0] + 90)},${Math.min(255, c[1] + 90)},${Math.min(255, c[2] + 90)},${0.85 * dim})`)
-    halo.addColorStop(0.28, `rgba(${c[0]},${c[1]},${c[2]},${0.42 * dim})`)
-    halo.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`)
-    ctx.fillStyle = halo
-    ctx.beginPath()
-    ctx.arc(v.x, v.y, v.starPx * 4.5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = `rgba(255,252,242,${0.97 * dim})`
-    ctx.beginPath()
-    ctx.arc(v.x, v.y, v.starPx * 0.62, 0, Math.PI * 2)
-    ctx.fill()
-    if (g.focusId === v.t.id) {
-      ctx.strokeStyle = '#F0B24A'
-      ctx.lineWidth = 2 * u
-      ctx.beginPath()
-      ctx.arc(v.x, v.y, v.starPx * 2.2 + 4 * u, 0, Math.PI * 2)
-      ctx.stroke()
-    }
+    // Étoile choisie, hors des pages animées (aperçu du don, merci) : un éclat fixe, sans anneau
+    paintStar(ctx, v.x, v.y, v.starPx, g.colorsOf(v.t.id).rgb, dim, g.focusId === v.t.id ? 0.7 : 0, 0, u)
   }
-  ctx.restore()
 
   // Étiquettes : les plus proches du centre de l'écran d'abord ; une étiquette qui en chevaucherait une autre est omise
   const placed: [number, number, number, number][] = []
@@ -261,14 +335,14 @@ export function drawGalaxy(ctx: CanvasRenderingContext2D, g: GalaxyScene) {
     const focused = g.focusId === v.t.id
     // Près du centre de l'écran seulement (sauf l'étoile choisie)
     const nearness = focused ? 1 : 1 - smooth(v.d, 0.42, 0.62)
-    const aName = (focused ? 1 : smooth(v.cellPx, NAME_FROM * u, NAME_FULL * u)) * nearness
+    const aName = (focused ? 1 : smooth(v.cellPx, NAME_FROM * u, NAME_FULL * u) * gate) * nearness
     if (aName <= 0.02) continue
     const p = g.pieces.get(v.t.id)
     const name = p?.name ?? g.anon
     // Médaillon seulement s'il a quelque chose à montrer (photo ou initiales) : pas pour un don anonyme
-    const medal = p && (p.photoUrl || p.name) ? smooth(v.cellPx, MEDAL_FROM * u, MEDAL_FULL * u) * nearness : 0
+    const medal = p && (p.photoUrl || p.name) ? smooth(v.cellPx, MEDAL_FROM * u, MEDAL_FULL * u) * (focused ? 1 : medalGate) * nearness : 0
     const medalR = medal > 0 ? clamp(v.cellPx * 0.42, 12 * u, 64 * u) : 0
-    const showMsg = !!p?.message && v.cellPx >= MESSAGE_FROM * u
+    const showMsg = !!p?.message && v.cellPx >= MESSAGE_FROM * u && (focused || medalGate > 0.5)
 
     const nameSize = clamp(v.cellPx * 0.2, 11 * u, 17 * u)
     ctx.font = `600 ${nameSize}px ${g.fontDisplay}`

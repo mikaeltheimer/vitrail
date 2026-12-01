@@ -256,11 +256,11 @@ export class SpaceAmbience {
       ctx.fillRect(0, 0, W, H)
     }
     if (this.galaxy) {
-      // Noyau : chaud au centre, teinté de la couleur dominante autour ; aplati comme la galaxie vue de biais
+      // Noyau : chaud au centre, teinté de la couleur dominante autour ; aplati comme la galaxie vue de 3/4
       const [dr, dg, db] = this.dom.map(Math.round)
       ctx.save()
       ctx.translate(cx, cy)
-      ctx.scale(1, 0.8)
+      ctx.scale(1, 0.55)
       const core = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.62)
       core.addColorStop(0, 'rgba(255,226,190,0.24)')
       core.addColorStop(0.35, `rgba(${dr},${dg},${db},0.1)`)

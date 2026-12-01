@@ -33,7 +33,7 @@ import { useMoney, useOrdinal, useSceneText } from '@/lib/useI18n'
 import { donorNameFamily, donorNamesSerif } from '@/lib/fonts'
 import { ensureFonts } from '@/lib/fonts'
 import { drawGlassTile, glassColors, type GlassColors } from '@/lib/glass'
-import { currentAffichage } from '@/lib/affichages'
+import { currentAffichage, frameExtent } from '@/lib/affichages'
 import { drawVolume, makeAmbience } from '@/lib/affichages/ambiance'
 import { BUBBLE_MAX_REVEAL } from '@/lib/affichages/bulles'
 import { ImageCache } from '@/lib/images'
@@ -277,7 +277,8 @@ export default function Ecran() {
     const homeCam = (): Cam => {
       const [l, r] = sceneX()
       const [t, b] = sceneY()
-      const zoom = Math.min((b - t) * (stackedFrame ? 0.9 : 0.88), (r - l) * (besideBand || stackedFrame ? 0.86 : 0.62)) / 2 / UNIVERSE_RADIUS
+      const [rx, ry] = frameExtent(currentAffichage(), UNIVERSE_RADIUS)
+      const zoom = Math.min(((b - t) * (stackedFrame ? 0.9 : 0.88)) / ry, ((r - l) * (besideBand || stackedFrame ? 0.86 : 0.62)) / rx) / 2
       return { x: -((l + r) / 2 - W / 2) / zoom, y: -((t + b) / 2 - H / 2) / zoom, zoom }
     }
     const atHome = () => {

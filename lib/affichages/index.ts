@@ -23,3 +23,11 @@ export function affichageOverride(): Affichage | null {
 export function currentAffichage(): Affichage {
   return affichageOverride() ?? 'vitrail'
 }
+
+/**
+ * Demi-largeur et demi-hauteur de ce qu'il faut cadrer dans la vue d'ensemble, en unités monde (le disque fait
+ * UNIVERSE_RADIUS = 1000 de rayon). La galaxie, vue de 3/4, est une ellipse aplatie : elle peut prendre toute la largeur.
+ */
+export function frameExtent(affichage: Affichage, radius: number): [rx: number, ry: number] {
+  return affichage === 'galaxie' ? [radius, radius * 0.6] : [radius, radius]
+}
