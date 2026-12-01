@@ -4,8 +4,11 @@ import { QUOTES } from '@/i18n/config'
 import { donorNamesSerif, FONT_DISPLAY, FONT_SANS, FONT_SERIF } from './fonts'
 import { drawGlassTile, glassColors } from './glass'
 import type { ImageCache } from './images'
-import { UNIVERSE_RADIUS, seedFromIds, type Tile, type TilingItem } from './tiling'
+import { UNIVERSE_RADIUS, hydrateTiles, seedFromIds, type Tile, type TilingItem } from './tiling'
 import { computeTiling } from './tilingClient'
+import { currentAffichage, type Affichage } from './affichages'
+import { BUBBLE_MAX_REVEAL, computeBubbleData, drawBubbleRim } from './affichages/bulles'
+import { computeGalaxyData, drawGalaxy } from './affichages/galaxie'
 import type { Piece } from './types'
 
 // ── Pavage ────────────────────────────────────────────────────────────────────
@@ -32,10 +35,21 @@ export function pieceWeights(pieces: Piece[]): TilingItem[] {
   return pieces.map((p, i) => ({ id: p.id, weight: Math.max(raw[i], floor) }))
 }
 
-/** Pavage stable : la graine ne dépend que de l'ensemble des donateurs. */
-export async function tilePieces(pieces: Piece[]): Promise<Map<string, Tile>> {
+/**
+ * Disposition stable : la graine ne dépend que de l'ensemble des donateurs. Selon l'affichage (lib/affichages) :
+ * pavage du vitrail (dans un worker) ou nuage de bulles (assez rapide pour le fil principal).
+ */
+export async function tilePieces(pieces: Piece[], affichage: Affichage = currentAffichage()): Promise<Map<string, Tile>> {
   if (pieces.length === 0) return new Map()
-  const { tiles } = await computeTiling(pieceWeights(pieces), seedFromIds(pieces.map(p => p.id)))
+  const seed = seedFromIds(pieces.map(p => p.id))
+  if (affichage === 'bulles') return hydrateTiles(computeBubbleData(pieceWeights(pieces), seed))
+  if (affichage === 'galaxie') {
+    // Ordre d'arrivée : le premier donateur au centre, chaque nouveau don au bout d'un bras
+    const rank = (p: Piece, i: number) => p.arrival ?? (p.since ? Date.parse(p.since) / 1e12 + 1e6 : 2e6 + i)
+    const sorted = pieces.map((p, i) => ({ p, r: rank(p, i) })).sort((a, b) => a.r - b.r).map(x => x.p)
+    return hydrateTiles(computeGalaxyData(pieceWeights(sorted)))
+  }
+  const { tiles } = await computeTiling(pieceWeights(pieces), seed)
   return tiles
 }
 
@@ -110,6 +124,8 @@ export interface Scene {
   stageId?: string | null
   /** Textes dessinés dans le verre, dans la langue de la page (par défaut : français). */
   text?: SceneText
+  /** Affichage (vitrail, bulles…). Par défaut : celui de la page. */
+  affichage?: Affichage
 }
 
 /** « Anonyme » et guillemets de citation, dans la langue de la page. */
@@ -162,6 +178,27 @@ export function paintInitials(ctx: CanvasRenderingContext2D, tile: Tile, piece: 
 /** Dessine le vitrail : verre, photos, étiquettes. Ne touche pas au fond ni à l'ambiance. */
 export function drawScene(ctx: CanvasRenderingContext2D, s: Scene) {
   const { view, dpr } = s
+  const affichage = s.affichage ?? currentAffichage()
+  const bubbles = affichage === 'bulles'
+  if (affichage === 'galaxie' && s.tiles.size > 0) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    drawGalaxy(ctx, {
+      tiles: s.tiles,
+      pieces: s.pieces,
+      colorsOf: id => glassColors(s.pieces.get(id)?.color ?? FALLBACK_GLASS, id),
+      imageOf: url => s.images.get(url),
+      view,
+      width: s.width,
+      height: s.height,
+      uiScale: s.uiScale ?? 1,
+      focusId: s.focusId ?? null,
+      stageId: s.stageId ?? null,
+      anon: (s.text ?? DEFAULT_TEXT).anon,
+      quotes: (s.text ?? DEFAULT_TEXT).quotes,
+      fontDisplay: FONT_DISPLAY,
+    })
+    return
+  }
   // ── Verre, en coordonnées monde
   ctx.setTransform(view.scale * dpr, 0, 0, view.scale * dpr, view.ox * dpr, view.oy * dpr)
   if (s.tiles.size === 0) {
@@ -178,16 +215,21 @@ export function drawScene(ctx: CanvasRenderingContext2D, s: Scene) {
       let reveal = focused ? 1 : Math.min(1, Math.max(0, (sidePx - CONFIG.photoColorFromPx) / (CONFIG.photoColorToPx - CONFIG.photoColorFromPx)))
       // Morceau sorti avec du texte dessus : on garde le voile coloré du vitrail sur la photo, pour que le texte reste lisible
       if (piece?.rows && avatar) reveal = 1 - LIFT_VEIL * (s.labelAlpha ?? 1)
+      // Bulles : la photo garde toujours le voile coloré, même de près (sinon la bulle redevient un simple rond)
+      if (bubbles) reveal = Math.min(reveal, BUBBLE_MAX_REVEAL)
       const staged = s.stageId === id
+      const colors = glassColors(piece?.color ?? FALLBACK_GLASS, id)
       drawGlassTile(ctx, tile, {
-        colors: glassColors(piece?.color ?? FALLBACK_GLASS, id),
+        colors,
         sizePx: sidePx,
         zoom: view.scale,
         avatar,
         reveal,
         dim: s.focusId && !focused ? 0.55 : 1,
         hovered: false,
+        lead: !bubbles,
       })
+      if (bubbles) drawBubbleRim(ctx, tile, colors, view.scale, sidePx)
       // En scène sans photo : les initiales du donateur, gravées dans le verre (le nom est dans la légende)
       if (staged && !avatar) paintInitials(ctx, tile, piece, view.scale)
       // Photo + texte : on l'assombrit un peu en plus du voile coloré (les photos très claires restent lisibles)
