@@ -597,7 +597,9 @@
     "changeAvisPreheader": "Your account now uses another address.",
     "changeAvisTitre": "Your address has changed",
     "changeAvisCorps": "Your {brand} account now uses the address {nouvelle}. From now on, it is the one you sign in with and the one that receives our emails.",
-    "changeAvisPasVous": "Wasn’t you? Write to us right away at {contact}."
+    "changeAvisPasVous": "Wasn’t you? Write to us right away at {contact}.",
+    "recuPartageTexte": "Invite your loved ones to join the community supporting {org}.",
+    "recuPartageBouton": "Share"
   },
   "confidentialite": {
     "retour": "← Back to the stained glass",
@@ -1161,7 +1163,8 @@
         "vitrail": "Stained-glass page",
         "partage": "Shared link",
         "qr": "QR code",
-        "integration": "Embed on your website"
+        "integration": "Embed on your website",
+        "partage-donateur": "Donor shares"
       },
       "provenanceAide": "Cash and seed donations aren’t counted here."
     },
@@ -2177,5 +2180,15 @@
     "pqFacultatif": "The suggested amount is only a suggestion. You can change it or add nothing: your donation counts just the same, and your fragment takes its place in the stained glass.",
     "pqSavoirTitre": "Good to know",
     "pqSavoir": "The contribution is a payment to Studio Existence inc. (taxes included). It is not part of your donation and does not qualify for a tax receipt."
+  },
+  "partageDon": {
+    "titre": "Invite your loved ones to support {org}",
+    "sousTitre": "Share the stained glass with them: they can make a donation too.",
+    "bouton": "Share the stained glass",
+    "copier": "Copy link",
+    "copie": "Link copied",
+    "message": "I just made a donation and joined the community supporting {org}. If the cause speaks to you, join us:",
+    "courriel": "Email",
+    "surReseau": "Share on {reseau}"
   }
 }

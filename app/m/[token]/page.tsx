@@ -17,6 +17,7 @@ import DonationPreview from '@/components/DonationPreview'
 import DonLayout, { previewSize } from '@/components/DonLayout'
 import FragmentFields from '@/components/vitrail/FragmentFields'
 import { askConfirm } from '@/components/ConfirmDialog'
+import { ShareInvite } from '@/components/ShareInvite'
 
 /** En-tête de la page : le logo de l'organisme (sinon son nom), qui ramène au vitrail. */
 function OrgHeader() {
@@ -51,6 +52,8 @@ export default function ManagePage() {
   const [donorId, setDonorId] = useState('')
   const [totalCents, setTotalCents] = useState(0)
   const [name, setName] = useState('')
+  // Nom affiché sur le vitrail (enregistré) : le lien partagé n'ouvre son fragment que s'il n'est pas anonyme
+  const [named, setNamed] = useState(false)
   const [message, setMessage] = useState('')
   const [quoteConsent, setQuoteConsent] = useState(false)
   // La question de son témoignage actuel (s'il en a une), sinon une au hasard
@@ -84,6 +87,7 @@ export default function ManagePage() {
         setDonorId(d.donorId)
         setTotalCents(d.totalCents)
         setName(d.showName ? d.name : '')
+        setNamed(!!d.showName && !!d.name)
         setMessage(d.message)
         setQuoteConsent(!!d.quoteConsent)
         setSavedQuestion(typeof d.question === 'string' ? d.question : null)
@@ -100,6 +104,12 @@ export default function ManagePage() {
       .then((s: Snapshot) => setPieces(s.pieces))
       .catch(() => {})
   }, [token])
+
+  // Arrivée par le bouton « Partager le vitrail » du reçu (#partager) : la page se remplit après coup, on y descend une fois prête
+  useEffect(() => {
+    if (loaded !== 'ok' || window.location.hash !== '#partager') return
+    requestAnimationFrame(() => document.getElementById('partager')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+  }, [loaded])
 
   /** Enregistre le fragment ; `clear` = tout retirer (nom, témoignage, photo). */
   async function save(clear = false) {
@@ -125,6 +135,7 @@ export default function ManagePage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(typeof data.error === 'string' && data.error ? data.error : t('erreurInattendue'))
+      setNamed(v.name.trim().length > 0)
       if (clear) {
         setName('')
         setMessage('')
@@ -259,6 +270,9 @@ export default function ManagePage() {
           </div>
         )}
       </form>
+
+      {/* Partage : discret, sous le formulaire (le bouton du reçu mène ici, #partager) */}
+      <ShareInvite donorId={donorId} named={named} quiet className="mt-5" />
 
       {/* Agrandir : une autre intention (un paiement), dans sa propre carte */}
       <section className="card mt-5 space-y-3 text-sm">

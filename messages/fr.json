@@ -597,7 +597,9 @@
     "changeAvisPreheader": "Votre compte utilise maintenant une autre adresse.",
     "changeAvisTitre": "Votre adresse a changé",
     "changeAvisCorps": "Votre compte {brand} utilise maintenant l’adresse {nouvelle}. C’est elle qui sert désormais à vous connecter et à recevoir nos courriels.",
-    "changeAvisPasVous": "Ce n’est pas vous ? Écrivez-nous tout de suite à {contact}."
+    "changeAvisPasVous": "Ce n’est pas vous ? Écrivez-nous tout de suite à {contact}.",
+    "recuPartageTexte": "Invitez vos proches à rejoindre la communauté qui soutient {org}.",
+    "recuPartageBouton": "Partager"
   },
   "confidentialite": {
     "retour": "← Retour au vitrail",
@@ -1161,7 +1163,8 @@
         "vitrail": "Page du vitrail",
         "partage": "Lien partagé",
         "qr": "Code QR",
-        "integration": "Intégration sur votre site"
+        "integration": "Intégration sur votre site",
+        "partage-donateur": "Partages des donateurs"
       },
       "provenanceAide": "Les dons comptants et d’amorçage ne sont pas comptés ici."
     },
@@ -2177,5 +2180,15 @@
     "pqFacultatif": "Le montant suggéré n’est qu’une suggestion. Vous pouvez le changer ou ne rien ajouter : votre don compte de la même façon, et votre fragment prend sa place dans le vitrail.",
     "pqSavoirTitre": "Bon à savoir",
     "pqSavoir": "La contribution est un paiement à Studio Existence inc. (taxes incluses). Elle ne fait pas partie de votre don et ne donne pas droit à un reçu fiscal."
+  },
+  "partageDon": {
+    "titre": "Invitez vos proches à soutenir {org}",
+    "sousTitre": "Envoyez-leur le vitrail : ils pourront eux aussi faire un don.",
+    "bouton": "Partager le vitrail",
+    "copier": "Copier le lien",
+    "copie": "Lien copié",
+    "message": "Je viens de faire un don et de rejoindre la communauté qui soutient {org}. Si la cause te parle, joins-toi à nous :",
+    "courriel": "Courriel",
+    "surReseau": "Partager sur {reseau}"
   }
 }
