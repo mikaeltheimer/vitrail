@@ -2187,6 +2187,8 @@
     "bouton": "Partager le vitrail",
     "copier": "Copier le lien",
     "copie": "Lien copié",
-    "message": "J’ai pris ma place dans le vitrail : {org}. Il manque la tienne :"
+    "message": "J’ai pris ma place dans le vitrail : {org}. Il manque la tienne :",
+    "courriel": "Courriel",
+    "surReseau": "Partager sur {reseau}"
   }
 }

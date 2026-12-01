@@ -1,5 +1,5 @@
 import { check, done } from './helpers'
-import { DONOR_SHARE_CHANNEL, donorSharePath } from '../lib/share'
+import { DONOR_SHARE_CHANNEL, donorSharePath, shareTargets } from '../lib/share'
 import { cleanChannel } from '../lib/validate'
 import fr from '../messages/fr.json'
 import en from '../messages/en.json'
@@ -14,4 +14,11 @@ check('jamais de jeton ni de /m/', !/\/m\/|token|[?&]t=/.test(donorSharePath({ d
 check('libellé de la ligne dans la console (fr, en)', !!fr.console.diffuser.canal[DONOR_SHARE_CHANNEL] && !!en.console.diffuser.canal[DONOR_SHARE_CHANNEL])
 check('message : nom de l’organisme, jamais d’article devant', fr.partageDon.message.includes('vitrail : {org}') && en.partageDon.message.includes('stained glass: {org}'))
 check('anglais : pas de « window » (glossaire)', !JSON.stringify(en.partageDon).toLowerCase().includes('window'))
+{
+  const url = 'https://ecole.donivers.com/vitrail?src=partage-donateur&lang=fr'
+  const t = shareTargets({ url, text: 'J’ai pris ma place : École d’art. Il manque la tienne :', title: 'École d’art' })
+  check('ordinateur : Facebook, LinkedIn, X, courriel (pas d’Instagram)', t.map(x => x.key).join(',') === 'facebook,linkedin,x,courriel')
+  check('chaque lien porte l’adresse encodée', t.every(x => x.href.includes(encodeURIComponent(url))))
+  check('courriel : objet et texte encodés', t[3].href.startsWith('mailto:?subject=') && !t[3].href.includes(' '))
+}
 done()

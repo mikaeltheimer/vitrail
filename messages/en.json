@@ -2187,6 +2187,8 @@
     "bouton": "Share the stained glass",
     "copier": "Copy link",
     "copie": "Link copied",
-    "message": "I took my place in the stained glass: {org}. Yours is missing:"
+    "message": "I took my place in the stained glass: {org}. Yours is missing:",
+    "courriel": "Email",
+    "surReseau": "Share on {reseau}"
   }
 }

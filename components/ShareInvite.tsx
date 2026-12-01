@@ -1,32 +1,47 @@
 'use client'
 
 // « Invitez quelqu'un à prendre sa place » : le bloc de partage après un don (page de remerciement, bienvenue sur le vitrail,
-// « Mon fragment »). Un seul bouton : le menu de partage du téléphone (navigator.share) ; sans lui (ordinateur) ou s'il
-// échoue, le texte et le lien sont copiés. Annuler le menu de partage n'est pas une erreur : rien ne s'affiche.
+// « Mon fragment »).
+// - Téléphone et tablette (pointeur tactile) : un seul bouton, le menu de partage du téléphone (navigator.share), qui offre
+//   Messages, WhatsApp, Messenger, Instagram… Sans lui, ou s'il échoue : copie du texte et du lien. Annuler n'affiche rien.
+// - Ordinateur : le menu de partage du système y est peu pratique ; « Copier le lien » en bouton principal, puis Facebook,
+//   LinkedIn, X et le courriel. Pas d'Instagram : aucun partage de lien depuis le Web n'y existe.
 // Le lien ne porte qu'une provenance fixe (lib/share.ts) : jamais le jeton du lien magique, rien de propre au donateur.
 
 import { useState, useSyncExternalStore } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { publicLink } from '@/lib/links'
-import { donorSharePath } from '@/lib/share'
+import { donorSharePath, shareTargets } from '@/lib/share'
 import { useOrg } from '@/lib/useOrg'
 import type { Locale } from '@/i18n/config'
 
 const noSubscribe = () => () => {}
 const hasNativeShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
-/** Le texte et le lien à partager, et le geste du bouton (partage natif, sinon copie). */
-export function useDonorShare(o: { donorId?: string | null; named: boolean }) {
+/** Le lien, le texte, le mode (téléphone ou ordinateur) et les gestes. Tout est lu après l'hydratation. */
+function useDonorShare(o: { donorId?: string | null; named: boolean }) {
   const t = useTranslations('partageDon')
   const org = useOrg()
   const locale = useLocale() as Locale
   const [copied, setCopied] = useState(false)
+  const path = donorSharePath({ donorId: o.donorId, named: o.named, locale })
+  const url = useSyncExternalStore(noSubscribe, () => publicLink(path), () => '')
+  const touch = useSyncExternalStore(noSubscribe, isTouch, () => true)
+  const native = useSyncExternalStore(noSubscribe, hasNativeShare, () => false)
+  // La voix du donateur qui écrit à ses proches (tutoiement) ; le nom du donateur n'y est jamais
+  const text = t('message', { org: org.name })
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${text} ${url}`)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2400)
+    } catch {}
+  }
 
   const share = async () => {
-    const url = publicLink(donorSharePath({ donorId: o.donorId, named: o.named, locale }))
-    // La voix du donateur qui écrit à ses proches (tutoiement) ; le nom du donateur n'y est jamais
-    const text = t('message', { org: org.name })
-    if (hasNativeShare()) {
+    if (native) {
       try {
         await navigator.share({ title: org.name, text, url })
         return
@@ -35,29 +50,60 @@ export function useDonorShare(o: { donorId?: string | null; named: boolean }) {
         // Autre échec (geste refusé, navigateur intégré d'une application…) : on copie
       }
     }
-    try {
-      await navigator.clipboard.writeText(`${text} ${url}`)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2400)
-    } catch {}
+    await copy()
   }
 
-  return { share, copied }
+  return { url, text, title: org.name, mobile: touch && native, copied, copy, share }
 }
 
-/** Libellé du bouton : « Partager le vitrail » (téléphone) ou « Copier le lien » (sans partage natif), puis « Lien copié ». */
-function useButtonLabel(copied: boolean) {
+interface Styles {
+  primary: { className?: string; style?: React.CSSProperties }
+  secondary: { className?: string; style?: React.CSSProperties }
+}
+
+/** Les boutons : un seul sur téléphone ; sur ordinateur, « Copier le lien » puis les réseaux et le courriel. */
+function ShareActions({ donorId, named, styles }: { donorId?: string | null; named: boolean; styles: Styles }) {
   const t = useTranslations('partageDon')
-  // Lu après l'hydratation (le rendu du serveur ne connaît pas le navigateur)
-  const native = useSyncExternalStore(noSubscribe, hasNativeShare, () => false)
-  return copied ? t('copie') : native ? t('bouton') : t('copier')
+  const s = useDonorShare({ donorId, named })
+  const status = (
+    <span role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+      {s.copied ? t('copie') : ''}
+    </span>
+  )
+  if (s.mobile) {
+    return (
+      <>
+        <button type="button" onClick={() => void s.share()} {...styles.primary}>
+          {s.copied ? t('copie') : t('bouton')}
+        </button>
+        {status}
+      </>
+    )
+  }
+  const targets = shareTargets({ url: s.url, text: s.text, title: s.title })
+  return (
+    <>
+      <button type="button" onClick={() => void s.copy()} {...styles.primary}>
+        {s.copied ? t('copie') : t('copier')}
+      </button>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+        {targets.map(x => {
+          const label = x.key === 'courriel' ? t('courriel') : x.label
+          return (
+            <a key={x.key} href={x.href} target={x.key === 'courriel' ? undefined : '_blank'} rel="noopener noreferrer" aria-label={t('surReseau', { reseau: label })} {...styles.secondary}>
+              {label}
+            </a>
+          )
+        })}
+      </div>
+      {status}
+    </>
+  )
 }
 
-/** Bloc des pages claires à cartes (/merci : carte mise en avant ; /m : carte discrète, bouton secondaire). */
+/** Bloc des pages à cartes (/merci : carte mise en avant ; /m : carte discrète, bouton secondaire). */
 export function ShareInvite({ donorId, named, quiet = false, className = '' }: { donorId?: string | null; named: boolean; quiet?: boolean; className?: string }) {
   const t = useTranslations('partageDon')
-  const { share, copied } = useDonorShare({ donorId, named })
-  const label = useButtonLabel(copied)
   return (
     <section id="partager" className={`card space-y-3 text-left text-sm ${className}`} style={quiet ? undefined : { borderColor: 'rgba(255,226,168,0.5)' }}>
       <div>
@@ -66,32 +112,20 @@ export function ShareInvite({ donorId, named, quiet = false, className = '' }: {
         </b>
         <p className="muted mt-1">{t('sousTitre')}</p>
       </div>
-      <button type="button" className={quiet ? 'btn btn-ghost' : 'btn'} onClick={() => void share()}>
-        {label}
-      </button>
-      <p role="status" aria-live="polite" className="sr-only">
-        {copied ? t('copie') : ''}
-      </p>
+      <ShareActions donorId={donorId} named={named} styles={{ primary: { className: quiet ? 'btn btn-ghost' : 'btn' }, secondary: { className: 'btn btn-ghost !px-2 !py-2.5 !text-sm no-underline' } }} />
     </section>
   )
 }
 
 /** Variante du panneau de bienvenue du vitrail (styles en ligne, comme le reste du panneau). */
-export function ShareInviteInline({ donorId, named, buttonStyle }: { donorId?: string | null; named: boolean; buttonStyle: React.CSSProperties }) {
+export function ShareInviteInline({ donorId, named, buttonStyle, linkStyle }: { donorId?: string | null; named: boolean; buttonStyle: React.CSSProperties; linkStyle: React.CSSProperties }) {
   const t = useTranslations('partageDon')
-  const { share, copied } = useDonorShare({ donorId, named })
-  const label = useButtonLabel(copied)
   return (
-    <div style={{ display: 'grid', gap: 8, padding: 12, borderRadius: 12, background: 'rgba(240,178,74,0.08)', border: '1px solid rgba(240,178,74,0.4)' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, padding: 12, borderRadius: 12, background: 'rgba(240,178,74,0.08)', border: '1px solid rgba(240,178,74,0.4)' }}>
       <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: 'rgba(255,255,255,0.8)' }}>
         <b style={{ color: '#F4EFE6' }}>{t('titre')}</b> {t('sousTitre')}
       </p>
-      <button type="button" onClick={() => void share()} style={buttonStyle}>
-        {label}
-      </button>
-      <span role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-        {copied ? t('copie') : ''}
-      </span>
+      <ShareActions donorId={donorId} named={named} styles={{ primary: { style: buttonStyle }, secondary: { style: { ...linkStyle, textAlign: 'center', textDecoration: 'none', padding: '9px 6px', fontSize: 13 } } }} />
     </div>
   )
 }

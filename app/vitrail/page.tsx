@@ -1519,9 +1519,10 @@ function WelcomeCard({ welcome, isMobile, topOffset = 0, onClose, onPublished }:
 
   return (
     <div style={{ position: 'fixed', left: isMobile ? 12 : '50%', right: isMobile ? 12 : 'auto', top: HEADER_HEIGHT + 14 + topOffset, transform: isMobile ? 'none' : 'translateX(-50%)', zIndex: 420, width: isMobile ? 'auto' : 'min(92vw, 480px)' }}>
+      {/* Colonne bornée (minmax(0, 1fr)) : sans elle, le lien de modification (une ligne sans coupure) élargit la grille au-delà du panneau */}
       <div
         className="tv-banner-in"
-        style={{ position: 'relative', display: 'grid', gap: 8, padding: '16px 18px', borderRadius: 14, background: 'rgba(20,18,29,0.97)', border: '1px solid rgba(240,178,74,0.55)', boxShadow: '0 0 40px rgba(240,178,74,0.18), 0 14px 40px rgba(0,0,0,0.55)', backdropFilter: 'blur(10px)', fontFamily: "'DM Sans', sans-serif", maxHeight: isMobile ? '62vh' : 'calc(100vh - var(--demo-bandeau, 0px) - 120px)', overflowY: 'auto' }}
+        style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, padding: '16px 18px', borderRadius: 14, background: 'rgba(20,18,29,0.97)', border: '1px solid rgba(240,178,74,0.55)', boxShadow: '0 0 40px rgba(240,178,74,0.18), 0 14px 40px rgba(0,0,0,0.55)', backdropFilter: 'blur(10px)', fontFamily: "'DM Sans', sans-serif", maxHeight: isMobile ? '62vh' : 'calc(100vh - var(--demo-bandeau, 0px) - 120px)', overflowY: 'auto' }}
       >
         {welcome.state !== 'wait' && (
           <button onClick={onClose} aria-label={tc('fermer')} style={{ position: 'absolute', top: 8, right: 10, background: 'none', border: 0, color: 'rgba(255,255,255,0.5)', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>
@@ -1579,10 +1580,10 @@ function WelcomeCard({ welcome, isMobile, topOffset = 0, onClose, onPublished }:
             {/* Partage : après le témoignage (il fait vivre le grand écran sur place), avant le lien pour y revenir.
                 Pas dans l'atelier : le morceau d'essai n'est pas dans le vitrail public. Bouton secondaire tant que le
                 témoignage est proposé : un seul bouton doré à la fois. */}
-            {!atelier && <ShareInviteInline donorId={welcome.donorId} named={!!welcome.name} buttonStyle={asking ? laterButtonStyle : goldButtonStyle} />}
+            {!atelier && <ShareInviteInline donorId={welcome.donorId} named={!!welcome.name} buttonStyle={asking ? laterButtonStyle : goldButtonStyle} linkStyle={laterButtonStyle} />}
 
             {!asking && (
-              <div style={{ display: 'grid', gap: 6, marginTop: 2 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6, marginTop: 2 }}>
                 <p style={welcomeMuted}>
                   {step === 'later' ? t('lienPlusTard') : t('lien')}
                 </p>
