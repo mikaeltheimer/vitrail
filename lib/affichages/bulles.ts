@@ -246,25 +246,43 @@ export class SpaceAmbience {
     }
   }
 
+  /** Devant les bulles, avec le reste de l'ambiance : rien (le volume des bulles est dessiné par drawVolume, à tout zoom). */
+  drawFront(_ctx: CanvasRenderingContext2D, _cx: number, _cy: number, _r: number, _now: number, _reduced: boolean) {}
+
   /**
-   * Devant les bulles : un petit reflet sur chacune, qui fait le tour du haut de la bulle en 30 à 40 secondes.
-   * Immobile si le mouvement est réduit.
+   * Volume des bulles, à tous les niveaux de zoom (contrairement à l'ambiance, qui s'efface quand on s'approche) :
+   * une ombre douce sur le bord opposé à la lumière, puis un reflet qui glisse sur le haut de la bulle en 30 à
+   * 40 secondes. Immobile si le mouvement est réduit. Coordonnées écran ; seules les bulles visibles sont dessinées.
    */
-  drawFront(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, now: number, reduced: boolean) {
+  drawVolume(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, W: number, H: number, now: number, reduced: boolean) {
     ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
     for (const s of this.sheens) {
       const br = s.r * r
-      if (br < 5) continue
+      if (br < 4) continue
       const bx = cx + s.x * r
       const by = cy + s.y * r
+      if (bx + br < 0 || by + br < 0 || bx - br > W || by - br > H) continue
       const ang = reduced ? -2.3 : -2.3 + 0.35 * Math.sin(now * 0.00018 + s.ph)
-      const hx = bx + Math.cos(ang) * br * 0.55
-      const hy = by + Math.sin(ang) * br * 0.55
+      const lx = Math.cos(ang)
+      const ly = Math.sin(ang)
+      // Ombre : plus sombre au bord, du côté opposé au reflet
+      const shade = ctx.createRadialGradient(bx + lx * br * 0.35, by + ly * br * 0.35, br * 0.2, bx, by, br)
+      shade.addColorStop(0, 'rgba(4,3,10,0)')
+      shade.addColorStop(0.62, 'rgba(4,3,10,0)')
+      shade.addColorStop(1, 'rgba(4,3,10,0.32)')
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.fillStyle = shade
+      ctx.beginPath()
+      ctx.arc(bx, by, br, 0, 6.2832)
+      ctx.fill()
+      // Reflet
+      const hx = bx + lx * br * 0.55
+      const hy = by + ly * br * 0.55
       const hr = br * 0.32
       const grad = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr)
       grad.addColorStop(0, 'rgba(255,250,240,0.32)')
       grad.addColorStop(1, 'rgba(255,250,240,0)')
+      ctx.globalCompositeOperation = 'lighter'
       ctx.fillStyle = grad
       ctx.beginPath()
       ctx.arc(hx, hy, hr, 0, 6.2832)

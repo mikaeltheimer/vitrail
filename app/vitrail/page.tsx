@@ -28,7 +28,7 @@ import { useMoney, useOrdinal, useSceneText } from '@/lib/useI18n'
 import { ensureFonts } from '@/lib/fonts'
 import { glassColors, type GlassColors } from '@/lib/glass'
 import { currentAffichage } from '@/lib/affichages'
-import { makeAmbience } from '@/lib/affichages/ambiance'
+import { drawVolume, makeAmbience } from '@/lib/affichages/ambiance'
 import { useEscape } from '@/lib/useEscape'
 import { ImageCache } from '@/lib/images'
 import { drawScene, pieceMap, tilePieces, UNIVERSE_RADIUS, type PieceMap } from '@/lib/render'
@@ -686,6 +686,7 @@ function Vitrail() {
         pl = placement()
       }
       ctx.drawImage(layer, pl.dx, pl.dy, lw * pl.k, lh * pl.k)
+      drawVolume(ambience, ctx, cx, cy, r, w.W, w.H, now, reduced)
       if (!settled) w.needs = true
       drawHighlights(now)
       if (level > 0.01) {

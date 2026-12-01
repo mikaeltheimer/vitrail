@@ -34,7 +34,7 @@ import { donorNameFamily, donorNamesSerif } from '@/lib/fonts'
 import { ensureFonts } from '@/lib/fonts'
 import { drawGlassTile, glassColors, type GlassColors } from '@/lib/glass'
 import { currentAffichage } from '@/lib/affichages'
-import { makeAmbience } from '@/lib/affichages/ambiance'
+import { drawVolume, makeAmbience } from '@/lib/affichages/ambiance'
 import { ImageCache } from '@/lib/images'
 import { drawScene, paintInitials, pieceMap, tilePieces, UNIVERSE_RADIUS, type PieceMap } from '@/lib/render'
 import { hitTile, type Tile } from '@/lib/tiling'
@@ -650,6 +650,7 @@ export default function Ecran() {
         pl = placement()
       }
       ctx.drawImage(layer, pl.dx, pl.dy, lw * pl.k, lh * pl.k)
+      drawVolume(ambience, ctx, cx, cy, r, W, H, now, false)
 
       // Lumière et cerclage de la rosace : sous le morceau en scène (qui sort du vitrail), jamais par-dessus
       if (level > 0.01) {

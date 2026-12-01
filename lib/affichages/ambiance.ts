@@ -11,3 +11,11 @@ export type AnyAmbience = Ambience | SpaceAmbience
 export function makeAmbience(affichage: Affichage): AnyAmbience {
   return affichage === 'bulles' ? new SpaceAmbience() : new Ambience()
 }
+
+/**
+ * Ce qui donne du volume aux pièces, à tous les niveaux de zoom (l'ambiance, elle, s'efface quand on s'approche).
+ * Bulles : ombre et reflet. Vitrail : rien (son verre est plat, comme un vrai vitrail).
+ */
+export function drawVolume(ambience: AnyAmbience, ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, W: number, H: number, now: number, reduced: boolean) {
+  if (ambience instanceof SpaceAmbience) ambience.drawVolume(ctx, cx, cy, r, W, H, now, reduced)
+}
