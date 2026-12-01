@@ -247,7 +247,7 @@ export class SpaceAmbience {
   }
 
   /** Devant les bulles, avec le reste de l'ambiance : rien (le volume des bulles est dessiné par drawVolume, à tout zoom). */
-  drawFront(_ctx: CanvasRenderingContext2D, _cx: number, _cy: number, _r: number, _now: number, _reduced: boolean) {}
+  drawFront() {}
 
   /**
    * Volume des bulles, à tous les niveaux de zoom (contrairement à l'ambiance, qui s'efface quand on s'approche) :
