@@ -3,10 +3,11 @@
 // les photos, les étiquettes et les mini-cartes marchent donc pour toutes. Ce qui change d'un affichage à l'autre :
 // la disposition (où va chaque don), le rendu d'une pièce et l'ambiance autour.
 //
-// Labo (30 nov. 2026) : l'affichage se choisit seulement par l'adresse, `?affichage=bulles`, comme `?echelle=`.
+// Labo (30 nov. 2026) : l'affichage se choisit seulement par l'adresse, `?affichage=bulles` ou `?affichage=galaxie`,
+// comme `?echelle=`.
 // Rien en base ; le vitrail reste l'affichage de tout le monde.
 
-export const AFFICHAGES = ['vitrail', 'bulles'] as const
+export const AFFICHAGES = ['vitrail', 'bulles', 'galaxie'] as const
 export type Affichage = (typeof AFFICHAGES)[number]
 
 const isAffichage = (v: string): v is Affichage => (AFFICHAGES as readonly string[]).includes(v)

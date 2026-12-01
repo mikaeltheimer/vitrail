@@ -8,7 +8,7 @@ Source commune de « qui fait quoi ». Mise à jour dans la PR quand une tâche 
 
 | Qui | Tâche | Branche | Fichiers principaux |
 |---|---|---|---|
-| Mika | Autres affichages des dons (labo, rien en production avant la fin du Petit Salon) : disposition et rendu interchangeables, puis bulles et constellation à l'essai par l'adresse (`?affichage=bulles`) | `mika/affichages` | `lib/render.ts`, `lib/glass.ts`, `lib/affichages/`, `app/vitrail/page.tsx`, `app/ecran/page.tsx` |
+| Mika | Autres affichages des dons (labo, rien en production avant la fin du Petit Salon) : disposition et rendu interchangeables, puis bulles (validées) et galaxie à l'essai par l'adresse (`?affichage=bulles`, `?affichage=galaxie`) | `mika/affichages` | `lib/render.ts`, `lib/glass.ts`, `lib/affichages/`, `app/vitrail/page.tsx`, `app/ecran/page.tsx` |
 
 ## Prochaines tâches proposées pour Joaquim (avant le 4 décembre)
 

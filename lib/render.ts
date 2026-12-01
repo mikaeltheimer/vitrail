@@ -8,6 +8,7 @@ import { UNIVERSE_RADIUS, hydrateTiles, seedFromIds, type Tile, type TilingItem 
 import { computeTiling } from './tilingClient'
 import { currentAffichage, type Affichage } from './affichages'
 import { BUBBLE_MAX_REVEAL, computeBubbleData, drawBubbleRim } from './affichages/bulles'
+import { computeGalaxyData, drawGalaxy } from './affichages/galaxie'
 import type { Piece } from './types'
 
 // ── Pavage ────────────────────────────────────────────────────────────────────
@@ -42,6 +43,12 @@ export async function tilePieces(pieces: Piece[], affichage: Affichage = current
   if (pieces.length === 0) return new Map()
   const seed = seedFromIds(pieces.map(p => p.id))
   if (affichage === 'bulles') return hydrateTiles(computeBubbleData(pieceWeights(pieces), seed))
+  if (affichage === 'galaxie') {
+    // Ordre d'arrivée : le premier donateur au centre, chaque nouveau don au bout d'un bras
+    const rank = (p: Piece, i: number) => p.arrival ?? (p.since ? Date.parse(p.since) / 1e12 + 1e6 : 2e6 + i)
+    const sorted = pieces.map((p, i) => ({ p, r: rank(p, i) })).sort((a, b) => a.r - b.r).map(x => x.p)
+    return hydrateTiles(computeGalaxyData(pieceWeights(sorted)))
+  }
   const { tiles } = await computeTiling(pieceWeights(pieces), seed)
   return tiles
 }
@@ -171,7 +178,27 @@ export function paintInitials(ctx: CanvasRenderingContext2D, tile: Tile, piece: 
 /** Dessine le vitrail : verre, photos, étiquettes. Ne touche pas au fond ni à l'ambiance. */
 export function drawScene(ctx: CanvasRenderingContext2D, s: Scene) {
   const { view, dpr } = s
-  const bubbles = (s.affichage ?? currentAffichage()) === 'bulles'
+  const affichage = s.affichage ?? currentAffichage()
+  const bubbles = affichage === 'bulles'
+  if (affichage === 'galaxie' && s.tiles.size > 0) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    drawGalaxy(ctx, {
+      tiles: s.tiles,
+      pieces: s.pieces,
+      colorsOf: id => glassColors(s.pieces.get(id)?.color ?? FALLBACK_GLASS, id),
+      imageOf: url => s.images.get(url),
+      view,
+      width: s.width,
+      height: s.height,
+      uiScale: s.uiScale ?? 1,
+      focusId: s.focusId ?? null,
+      stageId: s.stageId ?? null,
+      anon: (s.text ?? DEFAULT_TEXT).anon,
+      quotes: (s.text ?? DEFAULT_TEXT).quotes,
+      fontDisplay: FONT_DISPLAY,
+    })
+    return
+  }
   // ── Verre, en coordonnées monde
   ctx.setTransform(view.scale * dpr, 0, 0, view.scale * dpr, view.ox * dpr, view.oy * dpr)
   if (s.tiles.size === 0) {

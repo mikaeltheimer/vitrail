@@ -214,6 +214,12 @@ export class SpaceAmbience {
   private sheens: Sheen[] = []
   private dom: [number, number, number] = [140, 110, 200]
 
+  /**
+   * `galaxy` : variante de la galaxie (lib/affichages/galaxie.ts) — pas de reflets (ce ne sont pas des bulles), mais un
+   * noyau lumineux au centre, là où sont les premiers donateurs, visible à tous les niveaux de zoom.
+   */
+  constructor(private readonly galaxy = false) {}
+
   rebuild(tiles: Iterable<Tile>, colorOf: (t: Tile) => GlassColors, radius: number) {
     let r = 0
     let g = 0
@@ -226,7 +232,7 @@ export class SpaceAmbience {
       g += c[1] * t.area
       b += c[2] * t.area
       A += t.area
-      this.sheens.push({ x: t.labelCenter[0] / radius, y: t.labelCenter[1] / radius, r: t.inRadius / radius, ph: (t.labelCenter[0] * 13.7 + t.labelCenter[1] * 7.3) % 6.2832 })
+      if (!this.galaxy) this.sheens.push({ x: t.labelCenter[0] / radius, y: t.labelCenter[1] / radius, r: t.inRadius / radius, ph: (t.labelCenter[0] * 13.7 + t.labelCenter[1] * 7.3) % 6.2832 })
     }
     if (A > 0) this.dom = [r / A, g / A, b / A]
     if (this.stars.length === 0) {
@@ -248,6 +254,22 @@ export class SpaceAmbience {
       halo.addColorStop(1, `rgba(${dr},${dg},${db},0)`)
       ctx.fillStyle = halo
       ctx.fillRect(0, 0, W, H)
+    }
+    if (this.galaxy) {
+      // Noyau : chaud au centre, teinté de la couleur dominante autour ; aplati comme la galaxie vue de biais
+      const [dr, dg, db] = this.dom.map(Math.round)
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.scale(1, 0.8)
+      const core = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.62)
+      core.addColorStop(0, 'rgba(255,226,190,0.24)')
+      core.addColorStop(0.35, `rgba(${dr},${dg},${db},0.1)`)
+      core.addColorStop(1, `rgba(${dr},${dg},${db},0)`)
+      ctx.fillStyle = core
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
     }
     const T = SKY_TILE
     const mod = (v: number) => ((v % T) + T) % T
