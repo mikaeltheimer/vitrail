@@ -1,0 +1,275 @@
+// lib/affichages/bulles.ts
+// Affichage « bulles » : chaque don est une bulle de verre dont l'aire suit le même poids que les pièces du vitrail
+// (pieceWeights : montant ^ exposant, avec un plancher). Les bulles forment un nuage rond, sans se toucher.
+//
+// Disposition : départ en spirale de tournesol (ordre mélangé par la graine, grandes et petites mêlées), puis quelques
+// centaines de passes qui écartent les bulles qui se chevauchent et les ramènent doucement vers le centre. Grille
+// spatiale : le coût reste proportionnel au nombre de dons. Déterministe pour une même graine.
+//
+// Rendu : la pièce de verre habituelle (photo peinte, lueur), sans plomb, avec un liseré de lumière et un reflet.
+// Mouvement : les bulles ne bougent pas (le clic et les étiquettes restent exacts) ; seuls les reflets glissent
+// lentement, ce qui donne l'impression de flotter. Rien ne bouge si le mouvement est réduit.
+
+import { UNIVERSE_RADIUS, mulberry32, type Point, type Tile, type TileData, type TilingItem } from '../tiling'
+import type { GlassColors } from '../glass'
+
+/** Part du disque couverte par les bulles (le reste est le vide entre elles). */
+const FILL = 0.66
+/** Espace minimal entre deux bulles, en unités monde (le disque fait 1000 de rayon). */
+const GAP = 7
+/** Nombre de côtés du polygone d'une bulle (chemin, mini-cartes, photo découpée). */
+const SIDES = 64
+const PASSES = 260
+
+function circlePoly(cx: number, cy: number, r: number): Point[] {
+  const p: Point[] = []
+  for (let i = 0; i < SIDES; i++) {
+    const a = (i / SIDES) * Math.PI * 2
+    p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r])
+  }
+  return p
+}
+
+/** Disposition des bulles : mêmes entrées et même sortie que computeTileData (lib/tiling.ts). */
+export function computeBubbleData(items: TilingItem[], seed: number): TileData[] {
+  const n = items.length
+  if (n === 0) return []
+  const rand = mulberry32(seed)
+  const R = UNIVERSE_RADIUS
+  const totalW = items.reduce((a, it) => a + Math.max(it.weight, 0), 0) || 1
+  // Aire d'une bulle ∝ poids ; l'ensemble couvre FILL du disque
+  const k = (FILL * R * R) / totalW
+  const radii = items.map(it => Math.sqrt(Math.max(it.weight, 0) * k))
+  // Une seule bulle : elle prend presque tout le disque
+  if (n === 1) radii[0] = R * 0.82
+
+  // Ordre de départ mélangé : les grandes ne sont pas toutes au centre
+  const order = items.map((_, i) => i)
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[order[i], order[j]] = [order[j], order[i]]
+  }
+  const x = new Float64Array(n)
+  const y = new Float64Array(n)
+  const golden = Math.PI * (3 - Math.sqrt(5))
+  const turn = rand() * Math.PI * 2
+  order.forEach((idx, j) => {
+    const rho = R * 0.92 * Math.sqrt((j + 0.5) / n)
+    const th = turn + j * golden
+    x[idx] = Math.cos(th) * rho
+    y[idx] = Math.sin(th) * rho
+  })
+
+  // Grille spatiale : cases de la taille d'une bulle moyenne ; une bulle est inscrite dans toutes les cases qu'elle
+  // touche (un très gros don ne rend pas la grille inutile). `seen` évite de traiter deux fois la même paire.
+  const meanR = radii.reduce((a, b) => a + b, 0) / n
+  const cell = Math.max(2 * meanR + GAP, 1)
+  const key = (gx: number, gy: number) => (gx + 4096) * 8192 + (gy + 4096)
+  const seen = new Int32Array(n).fill(-1)
+  const extra = 240 // passes de séparation seule, au besoin, après la gravité
+  for (let pass = 0; pass < PASSES + extra; pass++) {
+    const settling = pass >= PASSES
+    const grid = new Map<number, number[]>()
+    const cellsOf: number[][] = []
+    for (let i = 0; i < n; i++) {
+      const e = radii[i] + GAP
+      const gx0 = Math.floor((x[i] - e) / cell)
+      const gx1 = Math.floor((x[i] + e) / cell)
+      const gy0 = Math.floor((y[i] - e) / cell)
+      const gy1 = Math.floor((y[i] + e) / cell)
+      const mine: number[] = []
+      for (let gx = gx0; gx <= gx1; gx++)
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const kk = key(gx, gy)
+          mine.push(kk)
+          const list = grid.get(kk)
+          if (list) list.push(i)
+          else grid.set(kk, [i])
+        }
+      cellsOf.push(mine)
+    }
+    seen.fill(-1)
+    let moved = 0
+    for (let i = 0; i < n; i++) {
+      for (const kk of cellsOf[i]) {
+        const list = grid.get(kk)
+        if (!list) continue
+        for (const j of list) {
+          if (j <= i || seen[j] === i) continue
+          seen[j] = i
+          let dx = x[j] - x[i]
+          let dy = y[j] - y[i]
+          let d = Math.hypot(dx, dy)
+          const min = radii[i] + radii[j] + GAP
+          if (d >= min) continue
+          if (d < 1e-6) {
+            const a = rand() * Math.PI * 2
+            dx = Math.cos(a)
+            dy = Math.sin(a)
+            d = 1
+          }
+          // Chacune recule en proportion inverse de sa taille : les grandes bougent moins
+          const push = (min - d) / d
+          const wi = radii[j] / (radii[i] + radii[j])
+          const wj = 1 - wi
+          x[i] -= dx * push * wi
+          y[i] -= dy * push * wi
+          x[j] += dx * push * wj
+          y[j] += dy * push * wj
+          moved++
+        }
+      }
+    }
+    // Gravité douce vers le centre (le nuage reste rond et serré), plus forte au début ; aucune à la fin,
+    // pour que les dernières passes ne fassent que séparer
+    if (settling) {
+      if (moved === 0) break
+      continue
+    }
+    const g = pass < PASSES * 0.7 ? 0.012 : 0.003
+    for (let i = 0; i < n; i++) {
+      x[i] *= 1 - g
+      y[i] *= 1 - g
+    }
+  }
+
+  // Le nuage occupe le disque de l'univers : on le recentre et on le met à l'échelle (la caméra vise ce disque)
+  let sx = 0
+  let sy = 0
+  for (let i = 0; i < n; i++) {
+    sx += x[i]
+    sy += y[i]
+  }
+  sx /= n
+  sy /= n
+  let ext = 0
+  for (let i = 0; i < n; i++) ext = Math.max(ext, Math.hypot(x[i] - sx, y[i] - sy) + radii[i])
+  const s = ext > 0 ? (R * 0.985) / ext : 1
+
+  return items.map((it, i) => {
+    const cx = (x[i] - sx) * s
+    const cy = (y[i] - sy) * s
+    const r = radii[i] * s
+    return {
+      id: it.id,
+      poly: circlePoly(cx, cy, r),
+      bbox: [cx - r, cy - r, cx + r, cy + r] as [number, number, number, number],
+      centroid: [cx, cy] as Point,
+      area: Math.PI * r * r,
+      equivRadius: r,
+      labelCenter: [cx, cy] as Point,
+      inRadius: r,
+    }
+  })
+}
+
+// ---------- Rendu d'une bulle (après la pièce de verre, sans plomb) ----------
+
+/** Liseré de lumière au bord de la bulle. Transformation caméra déjà posée. */
+export function drawBubbleRim(ctx: CanvasRenderingContext2D, tile: Tile, colors: GlassColors, zoom: number, sizePx: number) {
+  if (!tile.path || sizePx < 3) return
+  const [cx, cy] = tile.labelCenter
+  const r = tile.inRadius
+  ctx.save()
+  ctx.lineWidth = Math.min(2.2, 0.6 + sizePx * 0.02) / zoom
+  ctx.strokeStyle = colors.core
+  ctx.globalAlpha *= 0.55
+  ctx.beginPath()
+  ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+// ---------- Ambiance « espace » ----------
+
+interface Star {
+  x: number // position relative au disque, de -2 à 2 (en rayons)
+  y: number
+  s: number
+  ph: number
+}
+interface Sheen {
+  x: number
+  y: number
+  r: number
+  ph: number
+}
+
+/**
+ * Ambiance des bulles : un fond de ciel discret (quelques étoiles, halo de la couleur dominante), sans rayons ni cadre
+ * de pierre. Devant : les reflets des bulles, qui glissent lentement. Mêmes méthodes que `Ambience` (lib/glass.ts).
+ */
+export class SpaceAmbience {
+  private stars: Star[] = []
+  private sheens: Sheen[] = []
+  private dom: [number, number, number] = [140, 110, 200]
+
+  rebuild(tiles: Iterable<Tile>, colorOf: (t: Tile) => GlassColors, radius: number) {
+    let r = 0
+    let g = 0
+    let b = 0
+    let A = 0
+    this.sheens = []
+    for (const t of tiles) {
+      const c = colorOf(t).rgb
+      r += c[0] * t.area
+      g += c[1] * t.area
+      b += c[2] * t.area
+      A += t.area
+      this.sheens.push({ x: t.labelCenter[0] / radius, y: t.labelCenter[1] / radius, r: t.inRadius / radius, ph: (t.labelCenter[0] * 13.7 + t.labelCenter[1] * 7.3) % 6.2832 })
+    }
+    if (A > 0) this.dom = [r / A, g / A, b / A]
+    if (this.stars.length === 0) {
+      const rand = mulberry32(7)
+      for (let i = 0; i < 140; i++) this.stars.push({ x: rand() * 4 - 2, y: rand() * 4 - 2, s: 0.4 + rand() * 1.1, ph: rand() * 6.2832 })
+    }
+  }
+
+  /** Derrière les bulles : halo et étoiles. `a` = intensité (0 quand on zoome). */
+  drawBehind(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, W: number, H: number, a: number, now: number, _dt: number, reduced: boolean) {
+    if (a <= 0) return
+    const [dr, dg, db] = this.dom.map(Math.round)
+    const halo = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 1.9)
+    halo.addColorStop(0, `rgba(${dr},${dg},${db},${0.16 * a})`)
+    halo.addColorStop(1, `rgba(${dr},${dg},${db},0)`)
+    ctx.fillStyle = halo
+    ctx.fillRect(0, 0, W, H)
+    for (const st of this.stars) {
+      const x = cx + st.x * r
+      const y = cy + st.y * r
+      if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue
+      const tw = reduced ? 0.7 : 0.55 + 0.45 * Math.sin(now * 0.0009 + st.ph)
+      ctx.fillStyle = `rgba(255,246,228,${0.45 * tw * a})`
+      ctx.beginPath()
+      ctx.arc(x, y, st.s, 0, 6.2832)
+      ctx.fill()
+    }
+  }
+
+  /**
+   * Devant les bulles : un petit reflet sur chacune, qui fait le tour du haut de la bulle en 30 à 40 secondes.
+   * Immobile si le mouvement est réduit.
+   */
+  drawFront(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, now: number, reduced: boolean) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const s of this.sheens) {
+      const br = s.r * r
+      if (br < 5) continue
+      const bx = cx + s.x * r
+      const by = cy + s.y * r
+      const ang = reduced ? -2.3 : -2.3 + 0.35 * Math.sin(now * 0.00018 + s.ph)
+      const hx = bx + Math.cos(ang) * br * 0.55
+      const hy = by + Math.sin(ang) * br * 0.55
+      const hr = br * 0.32
+      const grad = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr)
+      grad.addColorStop(0, 'rgba(255,250,240,0.32)')
+      grad.addColorStop(1, 'rgba(255,250,240,0)')
+      ctx.fillStyle = grad
+      ctx.beginPath()
+      ctx.arc(hx, hy, hr, 0, 6.2832)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+}

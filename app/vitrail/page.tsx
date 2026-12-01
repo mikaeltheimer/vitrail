@@ -26,7 +26,9 @@ import { INTL_TAG, type Locale } from '@/i18n/config'
 import { useIdentity, useOrg } from '@/lib/useOrg'
 import { useMoney, useOrdinal, useSceneText } from '@/lib/useI18n'
 import { ensureFonts } from '@/lib/fonts'
-import { Ambience, glassColors, type GlassColors } from '@/lib/glass'
+import { glassColors, type GlassColors } from '@/lib/glass'
+import { currentAffichage } from '@/lib/affichages'
+import { makeAmbience } from '@/lib/affichages/ambiance'
 import { useEscape } from '@/lib/useEscape'
 import { ImageCache } from '@/lib/images'
 import { drawScene, pieceMap, tilePieces, UNIVERSE_RADIUS, type PieceMap } from '@/lib/render'
@@ -193,7 +195,7 @@ function Vitrail() {
   const sheetRef = useRef<HTMLDivElement>(null)
   const viewRects = useRef<Set<SVGRectElement>>(new Set())
   const images = useMemo(() => new ImageCache(), [])
-  const ambience = useMemo(() => new Ambience(), [])
+  const ambience = useMemo(() => makeAmbience(currentAffichage()), [])
   const wRef = useRef<Engine>({
     base: [],
     tiles: new Map(),

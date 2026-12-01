@@ -32,7 +32,9 @@ import { useOrg } from '@/lib/useOrg'
 import { useMoney, useOrdinal, useSceneText } from '@/lib/useI18n'
 import { donorNameFamily, donorNamesSerif } from '@/lib/fonts'
 import { ensureFonts } from '@/lib/fonts'
-import { Ambience, drawGlassTile, glassColors, type GlassColors } from '@/lib/glass'
+import { drawGlassTile, glassColors, type GlassColors } from '@/lib/glass'
+import { currentAffichage } from '@/lib/affichages'
+import { makeAmbience } from '@/lib/affichages/ambiance'
 import { ImageCache } from '@/lib/images'
 import { drawScene, paintInitials, pieceMap, tilePieces, UNIVERSE_RADIUS, type PieceMap } from '@/lib/render'
 import { hitTile, type Tile } from '@/lib/tiling'
@@ -183,7 +185,7 @@ export default function Ecran() {
   const sceneText = useSceneText()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const images = useMemo(() => new ImageCache(), [])
-  const ambience = useMemo(() => new Ambience(), [])
+  const ambience = useMemo(() => makeAmbience(currentAffichage()), [])
   const engine = useRef<{ apply: (s: Snapshot) => void }>({ apply: () => {} })
 
   const [snap, setSnap] = useState<Snapshot | null>(null)
@@ -687,7 +689,7 @@ export default function Ecran() {
           ctx.fill(tile.path)
           ctx.restore()
           const avatar = info?.photoUrl ? images.peek(info.photoUrl) : null
-          drawGlassTile(ctx, tile, { colors: glassColors(color, tile.id), sizePx: tile.equivRadius * z * sc * 1.7725, zoom: z * sc, avatar, reveal: 1, dim: 1, hovered: false })
+          drawGlassTile(ctx, tile, { colors: glassColors(color, tile.id), sizePx: tile.equivRadius * z * sc * 1.7725, zoom: z * sc, avatar, reveal: 1, dim: 1, hovered: false, lead: currentAffichage() !== 'bulles' })
           if (!avatar) paintInitials(ctx, tile, info, z * sc)
         }
         {

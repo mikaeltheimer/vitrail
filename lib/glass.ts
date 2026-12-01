@@ -115,6 +115,8 @@ export interface GlassTileOptions {
   /** Assombrissement quand une autre tuile est sélectionnée (1 = aucun). */
   dim: number
   hovered: boolean
+  /** Plomb autour de la pièce (par défaut : oui). Les bulles n'en ont pas. */
+  lead?: boolean
 }
 
 /** Photo recadrée en carré autour du centre de la pièce (point le plus spacieux), découpée par elle. */
@@ -200,7 +202,7 @@ export function drawGlassTile(ctx: CanvasRenderingContext2D, tile: Tile, o: Glas
     ctx.fillStyle = `rgba(5, 4, 8, ${1 - o.dim})`
     ctx.fill(path)
   }
-  if (sizePx > 2) {
+  if (sizePx > 2 && o.lead !== false) {
     // Plomb : plus épais autour des grandes pièces, comme dans un vrai vitrail
     ctx.lineJoin = 'round'
     ctx.lineWidth = Math.min(5, 0.7 + Math.sqrt(sizePx) * 0.3) / o.zoom
