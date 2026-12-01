@@ -39,6 +39,7 @@ import Editable from '@/components/atelier/Editable'
 import { useAtelier } from '@/components/atelier/Atelier'
 import { DEMO_BANNER_HEIGHT, DemoBanner, DemoToolsDrawer, EMAIL_PREVIEW_CENTS } from '@/components/vitrail/DemoTools'
 import EmptyVitrail from '@/components/vitrail/EmptyVitrail'
+import { ShareInviteInline } from '@/components/ShareInvite'
 
 const HEADER_HEIGHT = 56
 const MONO = "'DM Sans', sans-serif"
@@ -1574,6 +1575,11 @@ function WelcomeCard({ welcome, isMobile, topOffset = 0, onClose, onPublished }:
             {step === 'done' && (
               <p style={welcomeText}>{pending ? t('temoignageAttente') : t('temoignagePublie')}</p>
             )}
+
+            {/* Partage : après le témoignage (il fait vivre le grand écran sur place), avant le lien pour y revenir.
+                Pas dans l'atelier : le morceau d'essai n'est pas dans le vitrail public. Bouton secondaire tant que le
+                témoignage est proposé : un seul bouton doré à la fois. */}
+            {!atelier && <ShareInviteInline donorId={welcome.donorId} named={!!welcome.name} buttonStyle={asking ? laterButtonStyle : goldButtonStyle} />}
 
             {!asking && (
               <div style={{ display: 'grid', gap: 6, marginTop: 2 }}>

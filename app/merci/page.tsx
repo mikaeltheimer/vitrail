@@ -9,6 +9,7 @@ import { useCharityNumber, useOrg } from '@/lib/useOrg'
 import { useMoney } from '@/lib/useI18n'
 import type { Piece, Snapshot } from '@/lib/types'
 import BrandFooter from '@/components/BrandFooter'
+import { ShareInvite } from '@/components/ShareInvite'
 
 interface Thanks {
   donorId: string
@@ -112,6 +113,9 @@ function Merci() {
               {t('explorer')}
             </Link>
           </div>
+
+          {/* Partage : juste sous le remerciement, avant les invitations secondaires (témoignage, agrandir, modifier) */}
+          <ShareInvite donorId={thanks.donorId} named={!!thanks.name} className="mb-4" />
 
           {!thanks.hasMessage && (
           <div className="card mb-4 text-left text-sm" style={{ borderColor: 'rgba(255,226,168,0.5)' }}>

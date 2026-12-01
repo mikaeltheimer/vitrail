@@ -20,6 +20,8 @@ export interface EmailContent {
   note?: string
   /** Phrase qui précède le lien de secours (« Le bouton ne fonctionne pas? … »). */
   linkHelp?: string
+  /** Invitation à partager, après le reste du contenu (bouton secondaire vers la page qui porte le partage natif). */
+  share?: { text: string; label: string; url: string }
   /** Ligne de la plateforme, au-dessus du pied (« Vous voulez collecter des dons… ? Créez votre vitrail »). */
   promo?: { text: string; label: string; url: string }
   /** Lignes de pied de courriel, en petit. */
@@ -123,6 +125,15 @@ ${c.summary.rows
     c.button && c.linkHelp
       ? `<p style="margin:0 0 8px;font-family:${SANS};font-size:13px;line-height:1.5;color:${MUTED}">${escapeHtml(c.linkHelp)}<br><a href="${escapeHtml(c.button.url)}" style="color:${GOLD};word-break:break-all">${escapeHtml(c.button.url)}</a></p>`
       : ''
+  // Partage : séparé du bouton principal par un filet, bouton en contour pour ne pas lui faire concurrence
+  const share = c.share
+    ? `<div style="border-top:1px solid ${LINE};margin:16px 0 0;padding-top:20px">
+<p style="margin:0 0 12px;font-family:${SANS};font-size:15px;line-height:1.55;color:${TEXT}">${escapeHtml(c.share.text)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><td style="border:1px solid ${GOLD};border-radius:14px">
+<a href="${escapeHtml(c.share.url)}" style="display:inline-block;padding:12px 24px;font-family:${SANS};font-size:15px;font-weight:bold;color:${GOLD};text-decoration:none">${escapeHtml(c.share.label)}</a>
+</td></tr></table>
+</div>`
+    : ''
   const footer = c.footer.map(l => `<p style="margin:0 0 6px;font-family:${SANS};font-size:12px;line-height:1.5;color:${MUTED}">${escapeHtml(l)}</p>`).join('')
   const pre = c.preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeHtml(c.preheader)}</div>`
@@ -153,6 +164,7 @@ ${prompt}
 ${button}
 ${note}
 ${help}
+${share}
 </td></tr>
 <tr><td style="padding:0 32px 28px">
 <div style="border-top:1px solid ${LINE};padding-top:20px">${footBrand}${promo}${footer}</div>
@@ -170,6 +182,7 @@ ${help}
     ...(c.prompt ? [c.prompt.title, ...(c.prompt.text ? [c.prompt.text] : []), ''] : []),
     ...(c.button ? [`${c.button.label}${locale === 'fr' ? ' :' : ':'}`, c.button.url, ''] : []),
     ...(c.note ? [c.note, ''] : []),
+    ...(c.share ? [c.share.text, `${c.share.label}${locale === 'fr' ? ' :' : ':'}`, c.share.url, ''] : []),
     '--',
     ...(c.promo ? [`${c.promo.text} ${c.promo.label}${locale === 'fr' ? '\u00a0: ' : ': '}${c.promo.url}`, ''] : []),
     ...c.footer,

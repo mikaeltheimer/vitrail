@@ -253,6 +253,8 @@ export function buildReceipt(i: Pick<ReceiptInput, 'amountCents' | 'contribution
       button: { label: i.hasTestimonial ? t('courriel.recuBoutonFragment') : t('courriel.recuBouton'), url: manageLink(i.token, i.locale, i.baseUrl) },
       note: i.hasTestimonial ? t('courriel.recuLienNoteCourte') : t('courriel.recuLienNote'),
       linkHelp: t('courriel.lienAlt'),
+      // Partage : le partage natif ne marche pas dans un courriel ; le bouton ouvre « Mon fragment », à son bloc de partage
+      share: { text: t('courriel.recuPartageTexte'), label: t('courriel.recuPartageBouton'), url: `${manageLink(i.token, i.locale, i.baseUrl)}#partager` },
       promo: { text: t('courriel.recuPromo'), label: t('courriel.recuPromoLien'), url: platformUrl() },
       footer: [...(contribution ? [t('courriel.recuContributionTaxes', { tps: STUDIO_TAX_NUMBERS.gstHst, tvq: STUDIO_TAX_NUMBERS.qst })] : []), ...footerFor(i.locale, i.org.name)],
     },
