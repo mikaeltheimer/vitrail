@@ -12,7 +12,7 @@ check('donateur nommé : le lien ouvre son fragment', donorSharePath({ donorId: 
 check('donateur anonyme : le vitrail seul, sans identifiant', donorSharePath({ donorId: id, named: false, locale: 'en' }) === '/vitrail?src=partage-donateur&lang=en')
 check('jamais de jeton ni de /m/', !/\/m\/|token|[?&]t=/.test(donorSharePath({ donorId: id, named: true, locale: 'fr' })))
 check('libellé de la ligne dans la console (fr, en)', !!fr.console.diffuser.canal[DONOR_SHARE_CHANNEL] && !!en.console.diffuser.canal[DONOR_SHARE_CHANNEL])
-check('message : nom de l’organisme, jamais d’article devant', fr.partageDon.message.includes('vitrail : {org}') && en.partageDon.message.includes('stained glass: {org}'))
+check('message : la communauté qui soutient l’organisme (sans « de », sans article)', fr.partageDon.message.includes('la communauté qui soutient {org}') && en.partageDon.message.includes('community supporting {org}'))
 check('anglais : pas de « window » (glossaire)', !JSON.stringify(en.partageDon).toLowerCase().includes('window'))
 {
   const url = 'https://ecole.donivers.com/vitrail?src=partage-donateur&lang=fr'

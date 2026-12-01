@@ -598,8 +598,8 @@
     "changeAvisTitre": "Votre adresse a changé",
     "changeAvisCorps": "Votre compte {brand} utilise maintenant l’adresse {nouvelle}. C’est elle qui sert désormais à vous connecter et à recevoir nos courriels.",
     "changeAvisPasVous": "Ce n’est pas vous ? Écrivez-nous tout de suite à {contact}.",
-    "recuPartageTexte": "Le vitrail grandit quand on le partage.",
-    "recuPartageBouton": "Partager le vitrail"
+    "recuPartageTexte": "Invitez vos proches à rejoindre la communauté qui soutient {org}.",
+    "recuPartageBouton": "Partager"
   },
   "confidentialite": {
     "retour": "← Retour au vitrail",
@@ -2182,12 +2182,12 @@
     "pqSavoir": "La contribution est un paiement à Studio Existence inc. (taxes incluses). Elle ne fait pas partie de votre don et ne donne pas droit à un reçu fiscal."
   },
   "partageDon": {
-    "titre": "Invitez quelqu’un à prendre sa place",
-    "sousTitre": "Le vitrail grandit quand on le partage.",
+    "titre": "Invitez vos proches à soutenir {org}",
+    "sousTitre": "Envoyez-leur le vitrail : ils pourront eux aussi faire un don.",
     "bouton": "Partager le vitrail",
     "copier": "Copier le lien",
     "copie": "Lien copié",
-    "message": "J’ai pris ma place dans le vitrail : {org}. Il manque la tienne :",
+    "message": "Je viens de faire un don et de rejoindre la communauté qui soutient {org}. Si la cause te parle, joins-toi à nous :",
     "courriel": "Courriel",
     "surReseau": "Partager sur {reseau}"
   }

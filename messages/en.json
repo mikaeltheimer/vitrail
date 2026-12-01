@@ -598,8 +598,8 @@
     "changeAvisTitre": "Your address has changed",
     "changeAvisCorps": "Your {brand} account now uses the address {nouvelle}. From now on, it is the one you sign in with and the one that receives our emails.",
     "changeAvisPasVous": "Wasn’t you? Write to us right away at {contact}.",
-    "recuPartageTexte": "The stained glass grows when it’s shared.",
-    "recuPartageBouton": "Share the stained glass"
+    "recuPartageTexte": "Invite your loved ones to join the community supporting {org}.",
+    "recuPartageBouton": "Share"
   },
   "confidentialite": {
     "retour": "← Back to the stained glass",
@@ -2182,12 +2182,12 @@
     "pqSavoir": "The contribution is a payment to Studio Existence inc. (taxes included). It is not part of your donation and does not qualify for a tax receipt."
   },
   "partageDon": {
-    "titre": "Invite someone to take their place",
-    "sousTitre": "The stained glass grows when it’s shared.",
+    "titre": "Invite your loved ones to support {org}",
+    "sousTitre": "Share the stained glass with them: they can make a donation too.",
     "bouton": "Share the stained glass",
     "copier": "Copy link",
     "copie": "Link copied",
-    "message": "I took my place in the stained glass: {org}. Yours is missing:",
+    "message": "I just made a donation and joined the community supporting {org}. If the cause speaks to you, join us:",
     "courriel": "Email",
     "surReseau": "Share on {reseau}"
   }

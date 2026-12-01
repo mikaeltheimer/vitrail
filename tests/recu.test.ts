@@ -20,10 +20,10 @@ const header = { name: 'Club Test', logoUrl: null, logoSize: null }
   check('logo Donivers au pied avec l’invitation', html.includes('donivers-courriel.png') && html.includes('Créez votre vitrail'))
   check('texte : total et invitation', text.includes('Total payé') && text.includes('Créez votre vitrail'))
   // Partage : un bouton vers « Mon fragment » (#partager), après le témoignage et avant le pied
-  check('partage : bouton vers le bloc de partage de « Mon fragment »', b.content.share!.label === 'Partager le vitrail' && b.content.share!.url === 'https://club.donivers.com/m/T?lang=fr#partager')
-  const iShare = html.indexOf('Le vitrail grandit quand on le partage.')
+  check('partage : bouton vers le bloc de partage de « Mon fragment »', b.content.share!.label === 'Partager' && b.content.share!.text === 'Invitez vos proches à rejoindre la communauté qui soutient Club Test.' && b.content.share!.url === 'https://club.donivers.com/m/T?lang=fr#partager')
+  const iShare = html.indexOf('rejoindre la communauté qui soutient Club Test')
   check('partage : après le témoignage, avant le pied', iShare > html.indexOf('Ajouter mon témoignage') && iShare < html.indexOf('Créez votre vitrail'))
-  check('texte : partage avant le pied', text.indexOf('Partager le vitrail') > 0 && text.indexOf('Partager le vitrail') < text.indexOf('--'))
+  check('texte : partage avant le pied', text.indexOf('Partager :') > 0 && text.indexOf('Partager :') < text.indexOf('--'))
 }
 {
   const b = buildReceipt({ ...base })
@@ -40,7 +40,7 @@ const header = { name: 'Club Test', logoUrl: null, logoSize: null }
 {
   const b = buildReceipt({ ...base, locale: 'en', org: id.texts.en, contributionCents: 100, hasTestimonial: true })
   check('anglais', b.content.summary!.rows[2].label === 'Total paid' && b.content.button!.label === 'View or edit my fragment')
-  check('anglais : partage', b.content.share!.label === 'Share the stained glass' && b.content.share!.url.endsWith('?lang=en#partager'))
+  check('anglais : partage', b.content.share!.label === 'Share' && b.content.share!.url.endsWith('?lang=en#partager'))
 }
 {
   const b = buildReceipt({ ...base, name: 'Marie' })

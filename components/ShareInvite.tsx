@@ -1,6 +1,6 @@
 'use client'
 
-// « Invitez quelqu'un à prendre sa place » : le bloc de partage après un don (page de remerciement, bienvenue sur le vitrail,
+// « Invitez vos proches à soutenir {org} » : le bloc de partage après un don (page de remerciement, bienvenue sur le vitrail,
 // « Mon fragment »).
 // - Téléphone et tablette (pointeur tactile) : un seul bouton, le menu de partage du téléphone (navigator.share), qui offre
 //   Messages, WhatsApp, Messenger, Instagram… Sans lui, ou s'il échoue : copie du texte et du lien. Annuler n'affiche rien.
@@ -104,11 +104,12 @@ function ShareActions({ donorId, named, styles }: { donorId?: string | null; nam
 /** Bloc des pages à cartes (/merci : carte mise en avant ; /m : carte discrète, bouton secondaire). */
 export function ShareInvite({ donorId, named, quiet = false, className = '' }: { donorId?: string | null; named: boolean; quiet?: boolean; className?: string }) {
   const t = useTranslations('partageDon')
+  const org = useOrg()
   return (
     <section id="partager" className={`card space-y-3 text-left text-sm ${className}`} style={quiet ? undefined : { borderColor: 'rgba(255,226,168,0.5)' }}>
       <div>
         <b className="text-[15px]" style={quiet ? undefined : { color: '#FFE2A8' }}>
-          {t('titre')}
+          {t('titre', { org: org.name })}
         </b>
         <p className="muted mt-1">{t('sousTitre')}</p>
       </div>
@@ -120,10 +121,12 @@ export function ShareInvite({ donorId, named, quiet = false, className = '' }: {
 /** Variante du panneau de bienvenue du vitrail (styles en ligne, comme le reste du panneau). */
 export function ShareInviteInline({ donorId, named, buttonStyle, linkStyle }: { donorId?: string | null; named: boolean; buttonStyle: React.CSSProperties; linkStyle: React.CSSProperties }) {
   const t = useTranslations('partageDon')
+  const org = useOrg()
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, padding: 12, borderRadius: 12, background: 'rgba(240,178,74,0.08)', border: '1px solid rgba(240,178,74,0.4)' }}>
       <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: 'rgba(255,255,255,0.8)' }}>
-        <b style={{ color: '#F4EFE6' }}>{t('titre')}</b> {t('sousTitre')}
+        <b style={{ display: 'block', color: '#F4EFE6' }}>{t('titre', { org: org.name })}</b>
+        {t('sousTitre')}
       </p>
       <ShareActions donorId={donorId} named={named} styles={{ primary: { style: buttonStyle }, secondary: { style: { ...linkStyle, textAlign: 'center', textDecoration: 'none', padding: '9px 6px', fontSize: 13 } } }} />
     </div>
