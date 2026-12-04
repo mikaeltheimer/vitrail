@@ -1058,7 +1058,8 @@
       "nom": "Name shown",
       "message": "Testimonial (optional)",
       "couleur": "Fragment colour",
-      "ajouter": "Add the donation"
+      "ajouter": "Add the donation",
+      "borne": "Open the kiosk (the donor fills in their details)"
     },
     "moderation": {
       "mode": "Publishing photos and testimonials",
@@ -2190,5 +2191,29 @@
     "message": "I just made a donation and joined the community supporting {org}. If the cause speaks to you, join us:",
     "courriel": "Email",
     "surReseau": "Share on {reseau}"
+  },
+  "borne": {
+    "metaTitre": "Cash donation kiosk",
+    "equipeSurtitre": "For the team only",
+    "equipeTitre": "Cash donation",
+    "equipeAide": "Enter the amount received, then hand the device to the donor. They will fill in their own name, email and testimonial. No console data is visible on this page.",
+    "montant": "Amount received ($)",
+    "remettre": "Hand the device to the donor",
+    "console": "Back to the console",
+    "seance": "{count, plural, one {# donation recorded} other {# donations recorded}} at this kiosk since it was opened ({total})",
+    "donateurTitre": "Thank you for your donation of {montant}!",
+    "donateurSousTitre": "Add your fragment to the stained glass: it joins the community supporting {org}.",
+    "courrielTitre": "Your email",
+    "courrielAide": "Optional. To receive your receipt and a personal link to add a photo or edit your fragment. Your email is never displayed.",
+    "retour": "Back",
+    "ajouter": "Add my fragment",
+    "envoi": "One moment…",
+    "merciNom": "Thank you, {nom}!",
+    "merci": "Thank you!",
+    "merciTexte": "Your fragment is now in the stained glass.",
+    "merciCourriel": "Your receipt is on its way to your inbox. If you had already donated with this email, this donation makes your fragment bigger; the link in the receipt lets you edit your testimonial.",
+    "rendre": "Hand the device back to the team",
+    "retourAuto": "Returning automatically in {s} s",
+    "erreur": "The donation could not be recorded. Try again, or add it from the console."
   }
 }

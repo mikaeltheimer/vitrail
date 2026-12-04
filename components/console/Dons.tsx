@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { CONFIG, GLASS_COLORS } from '@/lib/config'
@@ -39,6 +40,7 @@ export default function Dons({
   const tj = useTranslations('console.journal')
   const desktop = useDesktop()
   const t = useTranslations('console.dons')
+  const tb = useTranslations('console.comptant')
   const money = useMoney()
   const time = useTime()
   const owner = data.me.role === 'owner'
@@ -63,9 +65,14 @@ export default function Dons({
             </button>
           ))}
         </div>
-        <button className="btn !w-auto !py-2.5 !text-[15px]" onClick={() => setCashOpen(true)}>
-          {t('ajouterComptant')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link className="btn btn-ghost !w-auto !py-2.5 !text-[15px]" href="/admin/borne">
+            {tb('borne')}
+          </Link>
+          <button className="btn !w-auto !py-2.5 !text-[15px]" onClick={() => setCashOpen(true)}>
+            {t('ajouterComptant')}
+          </button>
+        </div>
       </div>
 
       {view === 'journal' && <Journal data={data} onOpenDonor={setDonorId} />}
