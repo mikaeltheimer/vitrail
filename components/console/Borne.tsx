@@ -10,12 +10,17 @@ import { englishEnabled } from '@/i18n/config'
 import FragmentFields from '@/components/vitrail/FragmentFields'
 import { useQuestionPicker } from '@/components/vitrail/QuestionPicker'
 import LanguageSwitch from '@/components/LanguageSwitch'
+import DonationPreview from '@/components/DonationPreview'
+import { previewSize } from '@/components/DonLayout'
+import type { Snapshot } from '@/lib/types'
 import { GOLD, hintStyle, inputStyle, labelStyle, linkButtonStyle, secondaryStyle } from '@/components/vitrail/claimUi'
 
 // Borne de don comptant (/admin/borne). Une personne de l'équipe reçoit l'argent, tape le montant, puis tend l'appareil
 // au donateur, qui remplit lui-même son fragment (mêmes champs que le panneau de don en ligne) et son courriel.
 // La page ne charge AUCUNE donnée de la console (ni donateurs, ni courriels, ni totaux) : elle ne fait qu'envoyer le don.
 // Après chaque don, tout est effacé de l'écran ; retour automatique à l'écran de l'équipe.
+// Ordinateur (≥ 1 024 px) : comme /don, l'en-tête et l'aperçu du fragment à gauche (fixes), le formulaire à droite.
+// L'aperçu vient de /api/vitrail : les données publiques du vitrail, rien de la console.
 
 type Step = 'equipe' | 'donateur' | 'merci'
 const BACK_AFTER_S = 30
@@ -44,6 +49,28 @@ export default function Borne() {
   const [session, setSession] = useState({ count: 0, cents: 0 })
   const [countdown, setCountdown] = useState(BACK_AFTER_S)
   const picker = useQuestionPicker(org.testimonial.questions)
+  const [snap, setSnap] = useState<Snapshot | null>(null)
+  const [preview, setPreview] = useState(300)
+
+  useEffect(() => {
+    const m = () => setPreview(previewSize(window.innerWidth))
+    m()
+    window.addEventListener('resize', m)
+    return () => window.removeEventListener('resize', m)
+  }, [])
+
+  // Le vitrail public, rechargé à chaque nouveau donateur (il inclut les dons de la séance)
+  useEffect(() => {
+    if (step !== 'donateur') return
+    let stop = false
+    fetch('/api/vitrail', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => !stop && d && setSnap(d))
+      .catch(() => {})
+    return () => {
+      stop = true
+    }
+  }, [step])
   const topRef = useRef<HTMLDivElement>(null)
 
   const cents = toCents(amount)
@@ -133,7 +160,7 @@ export default function Borne() {
 
   return (
     <main style={pageStyle}>
-      <div ref={topRef} style={columnStyle}>
+      <div ref={topRef} style={{ ...columnStyle, maxWidth: step === 'donateur' ? '1140px' : columnStyle.maxWidth }}>
         {step === 'equipe' && (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
@@ -177,7 +204,8 @@ export default function Borne() {
         )}
 
         {step === 'donateur' && (
-          <>
+          <div className="mx-auto grid w-full max-w-[560px] gap-[18px] lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-start lg:gap-14">
+            <aside className="grid gap-[18px] lg:sticky lg:top-10">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
               <button type="button" onClick={() => setStep('equipe')} style={linkButtonStyle}>
                 ← {t('retour')}
@@ -190,7 +218,18 @@ export default function Borne() {
               </h1>
               <p style={{ ...hintStyle, margin: 0 }}>{t('donateurSousTitre', { org: org.name })}</p>
             </div>
+            {snap && (
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <DonationPreview
+                  pieces={snap.pieces}
+                  size={preview}
+                  draft={{ donorId: null, showName, name: showName ? name.trim() : '', message, photoSrc: null, color, amountCents: cents }}
+                />
+              </div>
+            )}
+            </aside>
 
+            <div className="grid min-w-0 gap-[18px]">
             <FragmentFields
               name={name}
               onName={setName}
@@ -239,7 +278,8 @@ export default function Borne() {
                 {tc('conditionsCourt')}
               </Link>
             </p>
-          </>
+            </div>
+          </div>
         )}
 
         {step === 'merci' && thanks && (
@@ -265,7 +305,7 @@ const pageStyle: CSSProperties = {
   background: '#0B0A12',
   color: '#F4EFE6',
   fontFamily: "'DM Sans', sans-serif",
-  padding: '24px 18px 48px',
+  padding: 'clamp(24px, 4vw, 48px) clamp(18px, 3vw, 40px) 48px',
 }
 const columnStyle: CSSProperties = { maxWidth: '560px', margin: '0 auto', display: 'grid', gap: '18px', alignContent: 'start' }
 const goldStyle: CSSProperties = {
