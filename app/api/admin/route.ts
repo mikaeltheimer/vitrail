@@ -4,9 +4,9 @@ import { getDb } from '@/lib/db'
 import { ANON_LABEL } from '@/lib/config'
 import { paymentModeFor } from '@/lib/env'
 import { requireAdmin, createInvitation, normalizeEmail, organizationsOf, removeMember, revokeInvitation, teamOf, type Role } from '@/lib/auth'
-import { sendInvitation, sendMagicLink } from '@/lib/email'
+import { sendInvitation, sendMagicLink, sendReceipt } from '@/lib/email'
 import { createToken } from '@/lib/donations'
-import { fetchWhere, quoteConsentDates, recordDonation } from '@/lib/donations'
+import { fetchWhere, getDonorView, quoteConsentDates, recordDonation } from '@/lib/donations'
 import { CAMPAIGN_SLUG_RE, RESERVED_CAMPAIGN_SLUGS, forgetTenantCache, getOrg, getVitrail, orgBaseUrl, orgName, orgUrl } from '@/lib/tenant'
 import { goLive, practiceOf } from '@/lib/signup'
 import { setShowTotal } from '@/lib/atelier'
@@ -322,7 +322,11 @@ export async function POST(request: NextRequest) {
       } else {
         email = `${source}+${randomUUID()}@donateur.invalid` // donateur sans courriel : un morceau à lui seul
       }
-      const profile = validateProfile({ showName: b.showName === true, name: b.name, message: b.message })
+      // La borne (/admin/borne) envoie aussi la question, la case « citable » et la langue du donateur
+      const identity = b.kiosk === true ? await getIdentity(t.tenant.org).catch(() => null) : null
+      const lang = b.locale === 'en' ? 'en' : 'fr'
+      const questions = identity?.texts[lang]?.testimonial.questions ?? []
+      const profile = validateProfile({ showName: b.showName === true, name: b.name, message: b.message, quoteConsent: b.quoteConsent, question: b.question }, undefined, questions)
       if (!profile.ok) return fail(profile.error)
       const color = validateColor(b.color)
 
@@ -340,8 +344,27 @@ export async function POST(request: NextRequest) {
         amountCents: amount.value,
         source,
         providerRef: null,
+        channel: b.kiosk === true ? 'borne' : null,
+        locale: b.kiosk === true ? lang : undefined,
+        mailingConsent: b.kiosk === true && b.mailingConsent === true,
       })
-      return NextResponse.json({ ok: true, ...result })
+      // Un courriel donné = son reçu et son lien personnel (comme un don en ligne). Jamais dans l'entraînement.
+      // Donateur qui revient : le don grossit son fragment, son profil ne change pas (sinon n'importe qui pourrait
+      // réécrire le témoignage d'un autre en tapant son courriel) ; le lien du reçu lui permet de le modifier lui-même.
+      if (!email.endsWith('@donateur.invalid') && !t.tenant.org.practiceOf) {
+        const { donorId } = result
+        const receiptLocale = b.kiosk === true ? lang : 'fr'
+        const baseUrl = orgBaseUrl(t.tenant.org.slug)
+        after(async () => {
+          try {
+            const donor = await getDonorView(donorId, orgId).catch(() => null)
+            await sendReceipt({ to: email, amountCents: amount.value, token: await createToken(donorId), locale: receiptLocale, hasTestimonial: !!donor?.message?.trim(), name: donor?.name ?? null, donorId, organizationId: orgId, baseUrl })
+          } catch (e) {
+            console.error('Courriel de reçu (don comptant) non envoyé :', e)
+          }
+        })
+      }
+      return NextResponse.json({ ok: true, donationId: result.donationId })
     }
 
     // Courriel mal tapé : on réunit deux morceaux (du même organisme : jamais d'un organisme à l'autre)

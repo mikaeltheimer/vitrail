@@ -1058,7 +1058,8 @@
       "nom": "Nom affiché",
       "message": "Témoignage (facultatif)",
       "couleur": "Couleur du fragment",
-      "ajouter": "Ajouter le don"
+      "ajouter": "Ajouter le don",
+      "borne": "Ouvrir la borne (le donateur remplit sa fiche)"
     },
     "moderation": {
       "mode": "Publication des photos et témoignages",
@@ -2190,5 +2191,29 @@
     "message": "Je viens de faire un don et de rejoindre la communauté qui soutient {org}. Si la cause te parle, joins-toi à nous :",
     "courriel": "Courriel",
     "surReseau": "Partager sur {reseau}"
+  },
+  "borne": {
+    "metaTitre": "Borne de don comptant",
+    "equipeSurtitre": "Réservé à l’équipe",
+    "equipeTitre": "Don en argent comptant",
+    "equipeAide": "Entrez le montant reçu, puis remettez l’appareil au donateur. Il remplira lui-même son nom, son courriel et son témoignage. Aucune donnée de la console n’est visible sur cette page.",
+    "montant": "Montant reçu ($)",
+    "remettre": "Remettre l’appareil au donateur",
+    "console": "Retour à la console",
+    "seance": "{count, plural, one {# don enregistré} other {# dons enregistrés}} à cette borne depuis son ouverture ({total})",
+    "donateurTitre": "Merci pour votre don de {montant} !",
+    "donateurSousTitre": "Ajoutez votre fragment au vitrail : il rejoint la communauté qui soutient {org}.",
+    "courrielTitre": "Votre courriel",
+    "courrielAide": "Facultatif. Pour recevoir votre reçu et un lien personnel qui permet d’ajouter une photo ou de modifier votre fragment. Votre courriel n’est jamais affiché.",
+    "retour": "Retour",
+    "ajouter": "Ajouter mon fragment",
+    "envoi": "Un instant…",
+    "merciNom": "Merci, {nom} !",
+    "merci": "Merci !",
+    "merciTexte": "Votre fragment est maintenant dans le vitrail.",
+    "merciCourriel": "Votre reçu est en route vers votre boîte de courriel. Si vous aviez déjà donné avec ce courriel, ce don agrandit votre fragment ; le lien du reçu vous permet de modifier votre témoignage.",
+    "rendre": "Rendre l’appareil à l’équipe",
+    "retourAuto": "Retour automatique dans {s} s",
+    "erreur": "Le don n’a pas pu être enregistré. Réessayez, ou ajoutez-le depuis la console."
   }
 }

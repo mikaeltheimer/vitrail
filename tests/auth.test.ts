@@ -11,7 +11,7 @@ const sent: { kind: string; to: string }[] = []
 mocks['@/lib/email'] = {
   sendInvitation: async (i: { to: string }) => { sent.push({ kind: 'invitation', to: i.to }); return true },
   sendPasswordReset: async (i: { to: string }) => { sent.push({ kind: 'reset', to: i.to }); return true },
-  sendReceipt: async () => true,
+  sendReceipt: async (i: { to: string }) => { sent.push({ kind: 'receipt', to: i.to }); return true },
 }
 mocks['next/server'] = {
   after: (fn: () => unknown) => { void fn() },
@@ -128,6 +128,25 @@ async function main() {
   check('bénévole : purge refusée (403)', res.status === 403)
   res = await call('POST', 'ecole.donivers.test', { action: 'setPhotoModeration', mode: 'moderation' })
   check('bénévole : modération permise', res.status === 200)
+  // Borne de don comptant (4 déc.) : le bénévole tape le montant, le donateur remplit sa fiche
+  sent.length = 0
+  res = await call('POST', 'ecole.donivers.test', { action: 'addCash', kiosk: true, source: 'cash', amountCents: 2_000, email: 'Zoe@x.ca', showName: true, name: 'Zoé', message: 'Pour les cours du samedi.', color: '#E8A33D', locale: 'fr', mailingConsent: true })
+  check('borne : don enregistré par un bénévole', res.status === 200, res.body)
+  check('borne : la réponse ne dit rien du donateur', !('donorId' in (res.body as object)) && !('duplicate' in (res.body as object)))
+  const zoe = (tables.donors ?? []).find(d => d.email === 'zoe@x.ca')
+  const zoeGift = (tables.donations ?? []).find(d => d.donor_id === zoe?.id)
+  check('borne : don comptant, provenance « borne »', zoeGift?.source === 'cash' && zoeGift?.channel === 'borne' && zoeGift?.amount_cents === 2_000, zoeGift)
+  check('borne : liste d\'envoi acceptée', !!zoe?.mailing_consent_at)
+  await new Promise(r => setTimeout(r, 20)) // le reçu part après la réponse (after)
+  check('borne : reçu envoyé au donateur', sent.some(m => m.kind === 'receipt' && m.to === 'zoe@x.ca'), sent)
+  res = await call('POST', 'ecole.donivers.test', { action: 'addCash', kiosk: true, source: 'cash', amountCents: 1_000, email: 'zoe@x.ca', showName: true, name: 'Intrus', message: 'Réécrit', color: '#E8A33D', locale: 'fr' })
+  const zoeAfter = (tables.donors ?? []).find(d => d.email === 'zoe@x.ca')
+  check('borne : même courriel → le fragment grossit, profil inchangé', res.status === 200 && zoeAfter?.display_name === 'Zoé' && zoeAfter?.message === 'Pour les cours du samedi.' && (tables.donations ?? []).filter(d => d.donor_id === zoe?.id).length === 2, zoeAfter)
+  await new Promise(r => setTimeout(r, 20))
+  sent.length = 0
+  res = await call('POST', 'ecole.donivers.test', { action: 'addCash', kiosk: true, source: 'cash', amountCents: 500, email: '', showName: false, color: '#E8A33D', locale: 'fr' })
+  await new Promise(r => setTimeout(r, 20))
+  check('borne : sans courriel, aucun reçu', res.status === 200 && !sent.some(m => m.kind === 'receipt'), res)
   res = await call('GET', 'musee.donivers.test')
   check('bénévole de A : console de B refusée', res.status === 403)
   res = await call('POST', 'ecole.donivers.test', { action: 'changeAddress', slug: 'theatre' })
