@@ -5,7 +5,8 @@ import { forgetTenantCache } from './tenant'
 import { TEXT_FIELDS, TEXT_MAX, parseLocales, type StoredTexts, type TextField } from './identity-shared'
 import { isLocale, type Locale } from '@/i18n/config'
 import { err, type AppError } from './errors'
-import { hasShowTotal } from './schema'
+import { hasScreenSettings, hasShowTotal } from './schema'
+import type { ScreenSettings } from './types'
 
 // L'ATELIER : le vitrail d'entraînement sert aussi à personnaliser le vitrail. On y modifie un BROUILLON de l'identité
 // (langues, textes, logo, icône), visible seulement dans l'atelier ; « Publier » le fait passer sur le vrai vitrail.
@@ -163,6 +164,21 @@ export async function publishDraft(orgId: string): Promise<{ ok: boolean }> {
   await removeFiles(orgId, [old.logo !== d.logo_path ? old.logo : null, old.icon !== d.icon_path ? old.icon : null])
   forgetTenantCache()
   forgetIdentity()
+  return { ok: true }
+}
+
+/**
+ * Réglages du grand écran, depuis la console (Diffuser › Écrans) : vitrail permanent de l'organisme et celui de son
+ * atelier (même écran à l'essai). Les écrans ouverts les prennent à leur prochaine interrogation (quelques secondes).
+ */
+export async function setScreenSettings(orgId: string, value: ScreenSettings): Promise<{ ok: boolean }> {
+  if (!(await hasScreenSettings())) return { ok: false }
+  const db = getDb()
+  const { data: practice } = await db.from('organizations').select('id').eq('practice_of', orgId)
+  const ids = [orgId, ...((practice ?? []) as { id: string }[]).map(p => p.id)]
+  const res = await db.from('vitraux').update({ screen_settings: value }).in('organization_id', ids).eq('kind', 'permanent')
+  if (res.error) throw res.error
+  forgetTenantCache()
   return { ok: true }
 }
 

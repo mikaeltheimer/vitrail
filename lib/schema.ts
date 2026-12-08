@@ -54,6 +54,16 @@ export async function hasShowTotal(): Promise<boolean> {
   return showTotalCache.ok
 }
 
+/** Réglages du grand écran (migration 2026-12-04-reglages-ecran.sql) : vitraux.screen_settings. */
+let screenSettingsCache: { ok: boolean; at: number } | null = null
+export async function hasScreenSettings(): Promise<boolean> {
+  if (screenSettingsCache && Date.now() - screenSettingsCache.at < 60_000) return screenSettingsCache.ok
+  const { error } = await getDb().from('vitraux').select('screen_settings').limit(1)
+  if (error) console.error('Réglages du grand écran absents : lancez supabase/migrations/2026-12-04-reglages-ecran.sql')
+  screenSettingsCache = { ok: !error, at: Date.now() }
+  return screenSettingsCache.ok
+}
+
 /** Journal des courriels (migration 2026-11-05-journal-courriels.sql) : table email_log. */
 let emailLogCache: { ok: boolean; at: number } | null = null
 export async function hasEmailLog(): Promise<boolean> {

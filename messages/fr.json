@@ -1167,7 +1167,23 @@
         "integration": "Intégration sur votre site",
         "partage-donateur": "Partages des donateurs"
       },
-      "provenanceAide": "Les dons comptants et d’amorçage ne sont pas comptés ici."
+      "provenanceAide": "Les dons comptants et d’amorçage ne sont pas comptés ici.",
+      "ecranReglages": {
+        "titre": "Réglages de l’écran",
+        "coin": "Code QR",
+        "gauche": "En bas à gauche",
+        "droite": "En bas à droite",
+        "coinAide": "Placez l’appel au don là où le public le voit le mieux. À gauche, tout l’écran passe en miroir : la bande des donateurs s’affiche à droite.",
+        "presentation": "Présentation du vitrail",
+        "presentationAide": "Entre les séries de donateurs : le vitrail entier, le nom de l’organisme et la collecte.",
+        "montant": "Montant amassé",
+        "montantAide": "Dans la présentation, avec le nombre de donateurs.",
+        "montantMasque": "Masqué sur votre vitrail : il ne s’affiche pas non plus sur l’écran.",
+        "pourquoi": "Pourquoi donner",
+        "pourquoiAide": "Votre texte « Pourquoi donner », en grand, avec le code QR agrandi.",
+        "aide": "Les donateurs sont toujours affichés. Les écrans ouverts suivent ces réglages en quelques secondes, sans qu’on ait à y toucher.",
+        "enregistre": "Réglages de l’écran enregistrés"
+      }
     },
     "plus": {
       "stripeEtat": "Compte Stripe :",

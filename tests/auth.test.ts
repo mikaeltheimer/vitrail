@@ -128,6 +128,14 @@ async function main() {
   check('bénévole : purge refusée (403)', res.status === 403)
   res = await call('POST', 'ecole.donivers.test', { action: 'setPhotoModeration', mode: 'moderation' })
   check('bénévole : modération permise', res.status === 200)
+  // Réglages du grand écran (8 déc.) : le bénévole peut les changer (Diffuser), une valeur mal formée est refusée
+  res = await call('POST', 'ecole.donivers.test', { action: 'setScreen', screen: { corner: 'left', presentation: false, montant: true, pourquoi: true } })
+  check('écran : réglages enregistrés par un bénévole', res.status === 200, res.body)
+  const permScreen = (tables.vitraux ?? []).find(v => v.id === 'permA')?.screen_settings as Record<string, unknown> | undefined
+  check('écran : coin à gauche, sans présentation', permScreen?.corner === 'left' && permScreen?.presentation === false, permScreen)
+  res = await call('POST', 'ecole.donivers.test', { action: 'setScreen', screen: { corner: 'haut', presentation: true, montant: true, pourquoi: true } })
+  check('écran : coin inconnu refusé', res.status === 400, res.body)
+  check('écran : l\'autre organisme n\'est pas touché', !(tables.vitraux ?? []).find(v => v.id === 'permB')?.screen_settings)
   // Borne de don comptant (4 déc.) : le bénévole tape le montant, le donateur remplit sa fiche
   sent.length = 0
   res = await call('POST', 'ecole.donivers.test', { action: 'addCash', kiosk: true, source: 'cash', amountCents: 2_000, email: 'Zoe@x.ca', showName: true, name: 'Zoé', message: 'Pour les cours du samedi.', color: '#E8A33D', locale: 'fr', mailingConsent: true })

@@ -27,6 +27,18 @@ export interface RecentDonation {
   at: string
 }
 
+/** Grand écran (/ecran, /screen) : choisis par l'organisme dans la console. Les donateurs sont toujours montrés. */
+export interface ScreenSettings {
+  /** Coin du code QR et de l'appel au don ; à gauche, toute la composition passe en miroir (bande des donateurs à droite). */
+  corner: 'right' | 'left'
+  /** Temps 1 : le vitrail entier et sa présentation. */
+  presentation: boolean
+  /** Le montant amassé, dans la présentation (jamais si l'organisme l'a masqué sur son vitrail). */
+  montant: boolean
+  /** Temps 2 : « pourquoi donner », en grand. */
+  pourquoi: boolean
+}
+
 export interface EventInfo {
   id: string
   name: string
@@ -44,6 +56,8 @@ export interface Snapshot {
   event: EventInfo | null
   /** Le montant collecté s'affiche (réglage du vitrail, toujours vrai s'il y a un objectif). Absent : affiché. */
   showTotal?: boolean
+  /** Réglages du grand écran (console, Diffuser › Écrans). Absent : l'écran par défaut (coin à droite, tout affiché). */
+  screen?: ScreenSettings
   totalCents: number
   donationsCount: number
   pieces: Piece[]

@@ -1,5 +1,7 @@
 import { getDb } from './db'
-import { hasShowTotal } from './schema'
+import { hasScreenSettings, hasShowTotal } from './schema'
+import { normalizeScreen } from './screen'
+import type { ScreenSettings } from './types'
 import { siteUrl } from './env'
 import { parseBillingSchedule, type BillingSchedule } from './platform-fee'
 
@@ -64,6 +66,8 @@ export interface VitrailRow {
   goalCents: number
   /** Le montant collecté s'affiche sur le vitrail (absent : oui ; toujours, s'il y a un objectif). */
   showTotal?: boolean
+  /** Réglages du grand écran (toujours complets : les valeurs par défaut remplacent ce qui manque). */
+  screen?: ScreenSettings
 }
 
 export interface Tenant {
@@ -222,7 +226,8 @@ export async function getOrg(orgId: string): Promise<OrgRow | null> {
 
 const VITRAIL_BASE_COLS = 'id,organization_id,kind,slug,name,state,in_main,goal_cents'
 // show_total : migration 2026-12-03 (sans elle, le montant reste affiché comme avant)
-const vitrailCols = async () => `${VITRAIL_BASE_COLS}${(await hasShowTotal()) ? ',show_total' : ''}`
+// screen_settings : migration 2026-12-04 (sans elle, l'écran par défaut)
+const vitrailCols = async () => `${VITRAIL_BASE_COLS}${(await hasShowTotal()) ? ',show_total' : ''}${(await hasScreenSettings()) ? ',screen_settings' : ''}`
 const toVitrail = (r: Record<string, unknown>): VitrailRow => ({
   id: r.id as string,
   organizationId: r.organization_id as string,
@@ -233,6 +238,7 @@ const toVitrail = (r: Record<string, unknown>): VitrailRow => ({
   inMain: !!r.in_main,
   goalCents: Number(r.goal_cents ?? 0),
   showTotal: r.show_total !== false,
+  screen: normalizeScreen(r.screen_settings),
 })
 
 /** Un vitrail, à condition qu'il appartienne à CET organisme (jamais un identifiant pris tel quel dans une requête). */
