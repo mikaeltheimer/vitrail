@@ -11,6 +11,9 @@
 //   2. « pourquoi donner » : le texte de l'organisme seul, en grand, le vitrail flouté derrière, le QR agrandi ;
 //   3. les donateurs : une bande à gauche (grande photo, nom, témoignage) reste en place pendant toute la série, la
 //      scène vit dans la partie droite ; d'un fragment au suivant, la caméra repasse par le vitrail entier sans s'y arrêter.
+// Réglages de l'organisme (console, Diffuser › Écrans ; Mika, 8 déc. 2026) : coin du QR (bas à gauche : toute la
+// composition passe en miroir, bande des donateurs à droite), présentation, montant et « pourquoi donner » affichés ou non.
+// Lus dans l'instantané (snap.screen) à chaque interrogation : un changement arrive sur l'écran en quelques secondes.
 // Robuste pour un événement : dernier état gardé en mémoire, reprise après coupure, écran toujours allumé,
 // rechargement périodique, plein écran au clic ou avec F, curseur caché.
 // ?embed (l'aperçu de la démo sur l'accueil de la plateforme) : une miniature du grand écran, rendue à 1500 × 1000 px puis
@@ -36,7 +39,8 @@ import { Ambience, drawGlassTile, glassColors, type GlassColors } from '@/lib/gl
 import { ImageCache } from '@/lib/images'
 import { drawScene, paintInitials, pieceMap, tilePieces, UNIVERSE_RADIUS, type PieceMap } from '@/lib/render'
 import { hitTile, type Tile } from '@/lib/tiling'
-import type { Piece, Snapshot } from '@/lib/types'
+import type { Piece, ScreenSettings, Snapshot } from '@/lib/types'
+import { normalizeScreen } from '@/lib/screen'
 import { newScreenCode, SCREEN_CODE_RE, withDemoPieces, type ScreenPiece } from '@/lib/demoPieces'
 import { buildTour, stageTier } from '@/lib/stageDeck'
 import ScaleBadge from '@/components/ScaleBadge'
@@ -73,13 +77,17 @@ const isIntegrer = () => typeof window !== 'undefined' && window.location.pathna
 const isEmbed = () => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).has('embed') || isIntegrer())
 
 /**
- * Ce que montre l'écran, au-delà des donateurs (toujours là). Grand écran : tout. Aperçu de l'accueil : rien (Mika, 25 nov.).
+ * Ce que montre l'écran, au-delà des donateurs (toujours là). Grand écran : les réglages de l'organisme (par défaut, tout).
+ * Aperçu de l'accueil : rien (Mika, 25 nov.).
  * /integrer : au choix de l'organisme, par l'adresse (`presentation`, `montant`, `pourquoi` à 1) ; par défaut, rien.
  * Le montant ne s'affiche jamais si l'organisme l'a masqué sur son vitrail (showTotal), ni sans la présentation.
  */
 type ScreenOptions = { presentation: boolean; montant: boolean; pourquoi: boolean }
-function screenOptions(search: string, integrer: boolean, embed: boolean): ScreenOptions {
-  if (!embed) return { presentation: true, montant: true, pourquoi: true }
+function screenOptions(search: string, integrer: boolean, embed: boolean, settings?: ScreenSettings): ScreenOptions {
+  if (!embed) {
+    const s = normalizeScreen(settings)
+    return { presentation: s.presentation, montant: s.presentation && s.montant, pourquoi: s.pourquoi }
+  }
   if (!integrer) return { presentation: false, montant: false, pourquoi: false }
   const q = new URLSearchParams(search)
   const on = (k: string) => q.get(k) === '1'
@@ -164,7 +172,10 @@ export default function Ecran() {
   const pathname = usePathname()
   const integrer = pathname.replace(/\/+$/, '') === '/integrer'
   const embed = params.has('embed') || integrer
-  const opts = useMemo(() => screenOptions(params.toString(), integrer, embed), [params, integrer, embed])
+  const [snap, setSnap] = useState<Snapshot | null>(null)
+  const opts = useMemo(() => screenOptions(params.toString(), integrer, embed, snap?.screen), [params, integrer, embed, snap?.screen])
+  /** Coin du QR en bas à gauche (grand écran seulement) : toute la composition en miroir. */
+  const mirror = !embed && snap?.screen?.corner === 'left'
   // Intégré : la taille virtuelle et le facteur de réduction (une télé par défaut, avant la première mesure)
   const [frame, setFrame] = useState<Frame>({ w: VIRTUAL_W, h: 1000, k: 1, stacked: false })
   useEffect(() => {
@@ -186,7 +197,6 @@ export default function Ecran() {
   const ambience = useMemo(() => new Ambience(), [])
   const engine = useRef<{ apply: (s: Snapshot) => void }>({ apply: () => {} })
 
-  const [snap, setSnap] = useState<Snapshot | null>(null)
   const showcase = !!snap?.showcase
   const [card, setCard] = useState<Card | null>(null)
   const [cardOut, setCardOut] = useState(false)
@@ -229,8 +239,11 @@ export default function Ecran() {
     /** Cadre étroit : la scène en haut, la bande dessous ; facteur de réduction de l'intégré. */
     let stackedFrame = false
     let scaleK = 1
-    const engineOpts = screenOptions(window.location.search, isIntegrer(), isEmbed())
-    const pauses = engineOpts.presentation || engineOpts.pourquoi
+    // Grand écran : les réglages arrivent avec chaque instantané (apply) ; d'ici là, l'écran par défaut
+    let engineOpts = screenOptions(window.location.search, isIntegrer(), isEmbed())
+    const pauses = () => engineOpts.presentation || engineOpts.pourquoi
+    /** Coin du QR à gauche : la bande des donateurs passe à droite, la scène à gauche d'elle. */
+    let mirror = false
     let ready = false
     // Moteur arrêté (démontage, double montage en développement) : plus aucune action, sinon deux visites
     // se disputeraient la carte et on verrait le nom d'un autre morceau pendant le vol
@@ -268,7 +281,7 @@ export default function Ecran() {
     // taille de police de l'écran (classe .tv ; empilé : proportionnelle à la largeur)
     const screenEm = () => (stackedFrame ? W * 0.04 : Math.min(W * 0.011, H * 0.0195))
     /** Bords gauche et droit de la scène, en px. */
-    const sceneX = (): [number, number] => (besideBand && !stackedFrame ? [screenEm() * BAND_W_EM, W] : [0, W])
+    const sceneX = (): [number, number] => (besideBand && !stackedFrame ? (mirror ? [0, W - screenEm() * BAND_W_EM] : [screenEm() * BAND_W_EM, W]) : [0, W])
     /** Haut et bas de la scène, en px (empilé : au-dessus de la bande). */
     const sceneY = (): [number, number] => (stackedFrame ? [0, H * STACK_SPLIT] : [0, H])
     const homeCam = (): Cam => {
@@ -362,8 +375,9 @@ export default function Ecran() {
      */
     const stageLayout = (tile: Tile): Cam => {
       const em = screenEm()
-      const regionL = sceneX()[0] + em * (stackedFrame ? 1.2 : 3)
-      const regionR = W - em * (stackedFrame ? 1.2 : 4)
+      // Côté bande : 3 em d'air ; côté QR : 4 em (en miroir, le QR est à gauche)
+      const regionL = sceneX()[0] + em * (stackedFrame ? 1.2 : mirror ? 4 : 3)
+      const regionR = sceneX()[1] - em * (stackedFrame ? 1.2 : mirror ? 3 : 4)
       const sx = (regionL + regionR) / 2
       const halfW = Math.max(W * 0.08, (regionR - regionL) / 2)
       const [top, bottom] = sceneY()
@@ -448,7 +462,12 @@ export default function Ecran() {
       const due = performance.now() - lastCtaAt >= CTA_EVERY_MS || nothing
       // Sans pause (aperçu de l'accueil, /integrer sans présentation ni « pourquoi donner ») : les donateurs seulement ;
       // quand tout a été vu, un nouveau tour commence (rien à montrer : le vitrail entier, puis on réessaie)
-      if (!pauses) {
+      if (!pauses()) {
+        // Grand écran réglé sur les donateurs seuls : la scène reste à côté de la bande
+        if (!besideBand) {
+          frameBesideBand(true)
+          setPhase('donateurs')
+        }
         if (nothing) {
           hideCard()
           stage = null
@@ -552,6 +571,17 @@ export default function Ecran() {
               if (!priority.includes(p.id)) priority.push(p.id)
               if (newDonors.has(p.id) || before === undefined) fresh.add(p.id)
             }
+          }
+        }
+        if (!isEmbed()) {
+          engineOpts = screenOptions('', false, false, s.screen)
+          const m = normalizeScreen(s.screen).corner === 'left'
+          if (m !== mirror) {
+            const wasHome = atHome()
+            mirror = m
+            base = homeCam().zoom
+            if (wasHome || !ready) cam = homeCam()
+            needs = true
           }
         }
         seenRecent = new Set(s.recent.map(d => d.id))
@@ -895,9 +925,9 @@ export default function Ecran() {
           dessous). Vitrail vide : le titre dit qu'il attend son premier don, en permanence. */}
       {(phase === 'vitrail' || empty) && (
         <div className="tv-banner-in pointer-events-none absolute inset-0">
-          {!stacked && <div className="absolute left-0 top-0" style={{ width: '48em', height: '36em', background: 'radial-gradient(ellipse at top left, rgba(11,10,18,0.95) 0%, rgba(11,10,18,0.8) 45%, rgba(11,10,18,0) 75%)' }} />}
-          <div style={stacked ? stackArea : { position: 'absolute', left: '2.4em', top: '2em', width: '24em' }}>
-            <OrgLogo style={{ width: '12em', display: 'block' }} nameStyle={{ fontSize: '1.6em' }} />
+          {!stacked && <div className={`absolute top-0 ${mirror ? 'right-0' : 'left-0'}`} style={{ width: '48em', height: '36em', background: `radial-gradient(ellipse at top ${mirror ? 'right' : 'left'}, rgba(11,10,18,0.95) 0%, rgba(11,10,18,0.8) 45%, rgba(11,10,18,0) 75%)` }} />}
+          <div style={stacked ? stackArea : { position: 'absolute', [mirror ? 'right' : 'left']: '2.4em', top: '2em', width: '24em', textAlign: mirror ? 'right' : undefined }}>
+            <OrgLogo style={{ width: '12em', display: 'block', marginLeft: mirror ? 'auto' : undefined }} nameStyle={{ fontSize: '1.6em' }} />
             <div className="font-display" style={{ fontSize: '2.6em', marginTop: '0.4em', lineHeight: 1.05 }}>{org.vitrailTitle}</div>
             {/* Compteur masqué tant qu'il n'y a aucun don (Mika, 17 nov.) ; montant masqué par l'organisme : le nombre de donateurs seul */}
             {count > 0 && (
@@ -911,7 +941,7 @@ export default function Ecran() {
               </div>
             )}
             {showMoney && pct > 0 && (
-              <div style={{ height: '0.35em', borderRadius: '1em', background: 'rgba(255,255,255,0.12)', marginTop: '0.6em', overflow: 'hidden', width: '18em' }}>
+              <div style={{ height: '0.35em', borderRadius: '1em', background: 'rgba(255,255,255,0.12)', marginTop: '0.6em', overflow: 'hidden', width: '18em', marginLeft: mirror ? 'auto' : undefined }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: GOLD, transition: 'width 1.5s ease' }} />
               </div>
             )}
@@ -924,11 +954,11 @@ export default function Ecran() {
 
       {/* Temps 2 : « pourquoi donner », seul et en grand ; l'appel pointe vers le QR, agrandi */}
       {big && !empty && (
-        <div className="tv-banner-in" style={stacked ? stackArea : { position: 'absolute', left: '5em', right: embed ? '5em' : '24em', top: '50%', transform: 'translateY(-50%)' }}>
+        <div className="tv-banner-in" style={stacked ? stackArea : { position: 'absolute', left: mirror ? '24em' : '5em', right: embed ? '5em' : mirror ? '5em' : '24em', top: '50%', transform: 'translateY(-50%)' }}>
           <div style={{ fontSize: '1.15em', letterSpacing: '0.2em', textTransform: 'uppercase', color: GOLD }}>{t('pourquoiSurtitre', { nom: org.name })}</div>
           <div style={{ fontSize: org.why.length > 420 ? '1.6em' : org.why.length > 260 ? '1.95em' : '2.35em', lineHeight: 1.38, marginTop: '0.6em', fontWeight: 500, color: '#F4EFE6', whiteSpace: 'pre-line' }}>{org.why}</div>
           {/* L'appel pointe vers le QR : pas dans l'aperçu de l'accueil, qui n'en a pas */}
-          {!embed && <div style={{ fontSize: '1.8em', fontWeight: 600, marginTop: '1em', color: GOLD }}>{showcase ? t('pourquoiAppelDemo') : t('pourquoiAppel')} →</div>}
+          {!embed && <div style={{ fontSize: '1.8em', fontWeight: 600, marginTop: '1em', color: GOLD }}>{mirror && '← '}{showcase ? t('pourquoiAppelDemo') : t('pourquoiAppel')}{!mirror && ' →'}</div>}
         </div>
       )}
 
@@ -941,7 +971,7 @@ export default function Ecran() {
           style={
             stacked
               ? stackArea
-              : { position: 'absolute', left: 0, top: 0, bottom: 0, width: `${BAND_W_EM}em`, background: 'linear-gradient(90deg, #0B0A12 86%, rgba(11,10,18,0))', padding: '2.4em 3.6em 2.4em 2.8em', display: 'flex', flexDirection: 'column', justifyContent: 'center' }
+              : { position: 'absolute', [mirror ? 'right' : 'left']: 0, top: 0, bottom: 0, width: `${BAND_W_EM}em`, background: `linear-gradient(${mirror ? 270 : 90}deg, #0B0A12 86%, rgba(11,10,18,0))`, padding: mirror ? '2.4em 2.8em 2.4em 3.6em' : '2.4em 3.6em 2.4em 2.8em', display: 'flex', flexDirection: 'column', justifyContent: 'center' }
           }
         >
           {card && (
@@ -986,7 +1016,7 @@ export default function Ecran() {
         </div>
       )}
 
-      {/* Le seul élément permanent, en bas à droite : le code QR posé sur un éclat de verre (agrandi et illuminé au temps
+      {/* Le seul élément permanent, en bas à droite (à gauche si l'organisme l'a choisi) : le code QR posé sur un éclat de verre (agrandi et illuminé au temps
           2), sa légende, l'adresse et la signature de Donivers, centrées dessous (toujours plus petite que l'organisme ; pas
           de lien : c'est un écran). L'état (démonstration, connexion perdue) se range au-dessus, dans le même coin.
           Le code reste en carrés foncés sur fond clair, avec sa marge : les points ronds et le code inversé (clair sur
@@ -996,8 +1026,8 @@ export default function Ecran() {
       {!embed && (
         <>
       {/* Voile sombre derrière le coin : la légende reste lisible quand du verre clair et des noms passent dessous */}
-      <div className="pointer-events-none absolute right-0 bottom-0" style={{ width: '30em', height: '24em', background: 'radial-gradient(ellipse at 75% 100%, rgba(11,10,18,0.9) 0%, rgba(11,10,18,0.7) 40%, rgba(11,10,18,0) 72%)' }} />
-      <div className="absolute" style={{ right: '2.4em', bottom: '1.8em', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.7em', textAlign: 'center' }}>
+      <div className={`pointer-events-none absolute bottom-0 ${mirror ? 'left-0' : 'right-0'}`} style={{ width: '30em', height: '24em', background: `radial-gradient(ellipse at ${mirror ? 25 : 75}% 100%, rgba(11,10,18,0.9) 0%, rgba(11,10,18,0.7) 40%, rgba(11,10,18,0) 72%)` }} />
+      <div className="absolute" style={{ [mirror ? 'left' : 'right']: '2.4em', bottom: '1.8em', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.7em', textAlign: 'center' }}>
         {snap?.showcase && <div style={{ background: GOLD, color: '#1A1208', fontWeight: 700, padding: '0.3em 0.8em', borderRadius: '0.6em', fontSize: '0.85em', maxWidth: '17em' }}>{t('demonstration')}</div>}
         {snap?.mode === 'demo' && <div style={{ background: GOLD, color: '#1A1208', fontWeight: 700, padding: '0.3em 0.8em', borderRadius: '0.6em', fontSize: '0.85em', maxWidth: '17em' }}>{t('demo')}</div>}
         {!online && <div className="muted" style={{ fontSize: '0.85em', maxWidth: '17em' }}>{t('horsLigne')}</div>}

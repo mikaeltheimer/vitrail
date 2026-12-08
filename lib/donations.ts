@@ -417,6 +417,7 @@ export async function getSnapshot(tenant: Tenant): Promise<Snapshot> {
     ...(org.showcase ? { showcase: true } : {}),
     event,
     showTotal: vitrail.showTotal !== false || vitrail.goalCents > 0,
+    screen: vitrail.screen,
     totalCents,
     donationsCount: Number(vtRes.data?.donations_count ?? 0),
     pieces,

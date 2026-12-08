@@ -1,5 +1,6 @@
 // Données renvoyées par GET /api/admin (console v2)
 
+import type { ScreenSettings } from '@/lib/types'
 import type { BillingSummary } from '@/lib/platform-fee'
 
 export type Role = 'owner' | 'volunteer'
@@ -66,6 +67,8 @@ export interface ConsoleData {
   published: boolean
   /** Montant collecté affiché sur le vitrail permanent (absent avant la migration 2026-12-03 : affiché). */
   showTotal?: boolean
+  /** Réglages du grand écran (Diffuser › Écrans) ; absent : les valeurs par défaut. */
+  screen?: ScreenSettings
   /** Carte « Votre forfait » (C) : propriétaire de l'organisme réel seulement, sinon null. */
   billing: BillingSummary | null
   /** Conditions de la plateforme (D8) : version en vigueur acceptée ? null pour l'atelier et la démo. */

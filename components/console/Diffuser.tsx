@@ -5,7 +5,9 @@ import { useTranslations } from 'next-intl'
 import QRCode from 'qrcode'
 import { publicLink } from '@/lib/links'
 import { useMoney } from '@/lib/useI18n'
-import type { ConsoleData } from './types'
+import { DEFAULT_SCREEN } from '@/lib/screen'
+import type { ScreenSettings } from '@/lib/types'
+import type { Act, ConsoleData } from './types'
 import { GREEN, Icon, Section } from './ui'
 
 // Emplacement d'un code QR : lettres, chiffres et tirets (il devient la provenance des dons : « D'où viennent les dons »)
@@ -20,7 +22,7 @@ const slug = (s: string) =>
 
 // Diffuser : le lien à partager, un code QR par emplacement, les écrans de projection, l'intégration au site de
 // l'organisme, et d'où viennent les dons.
-export default function Diffuser({ data }: { data: ConsoleData }) {
+export default function Diffuser({ data, act }: { data: ConsoleData; act: Act }) {
   const t = useTranslations('console.diffuser')
   const money = useMoney()
   const [origin, setOrigin] = useState('')
@@ -111,6 +113,7 @@ export default function Diffuser({ data }: { data: ConsoleData }) {
               {t('ecranEn')}
             </a>
           </div>
+          <EcranReglages data={data} act={act} />
         </div>
       </Section>
 
@@ -151,6 +154,56 @@ export default function Diffuser({ data }: { data: ConsoleData }) {
         <p className="muted text-xs">{t('provenanceAide')}</p>
       </Section>
     </div>
+  )
+}
+
+/**
+ * Réglages du grand écran (Mika, 8 déc. 2026) : coin du code QR (à gauche, toute la composition passe en miroir),
+ * présentation du vitrail, montant, « pourquoi donner ». Enregistrés avec le vitrail ; les écrans ouverts les prennent
+ * en quelques secondes, sans y toucher. Les donateurs sont toujours montrés.
+ */
+function EcranReglages({ data, act }: { data: ConsoleData; act: Act }) {
+  const t = useTranslations('console.diffuser.ecranReglages')
+  const saved = data.screen ?? DEFAULT_SCREEN
+  const [busy, setBusy] = useState(false)
+  const totalHidden = data.showTotal === false
+  const save = async (patch: Partial<ScreenSettings>) => {
+    if (busy) return
+    setBusy(true)
+    await act({ action: 'setScreen', screen: { ...saved, ...patch } }, t('enregistre'))
+    setBusy(false)
+  }
+  return (
+    <div className="divide-y border-t pt-2" style={{ borderColor: 'var(--line)' }}>
+      <p className="pb-1 pt-2 font-semibold">{t('titre')}</p>
+      <div className="flex flex-wrap items-center gap-4 py-2">
+        <EcranSchema corner={saved.corner} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <Choice label={t('coin')} value={saved.corner} onChange={v => void save({ corner: v })} options={[['left', t('gauche')], ['right', t('droite')]]} />
+          <p className="muted text-xs">{t('coinAide')}</p>
+        </div>
+      </div>
+      <div>
+        <Option checked={saved.presentation} disabled={busy} onChange={v => void save({ presentation: v })} title={t('presentation')} help={t('presentationAide')} />
+        <div className="pb-2 pl-7">
+          <Option checked={saved.presentation && saved.montant && !totalHidden} onChange={v => void save({ montant: v })} disabled={busy || !saved.presentation || totalHidden} title={t('montant')} help={totalHidden ? t('montantMasque') : t('montantAide')} />
+        </div>
+      </div>
+      <Option checked={saved.pourquoi} disabled={busy} onChange={v => void save({ pourquoi: v })} title={t('pourquoi')} help={t('pourquoiAide')} />
+      <p className="muted pt-2 text-xs">{t('aide')}</p>
+    </div>
+  )
+}
+
+/** Petit schéma de l'écran : le coin du QR et la bande des donateurs, de l'autre côté. */
+function EcranSchema({ corner }: { corner: ScreenSettings['corner'] }) {
+  const left = corner === 'left'
+  return (
+    <svg viewBox="0 0 160 90" width="128" height="72" aria-hidden="true" className="shrink-0 rounded-md border" style={{ borderColor: 'var(--line)', background: '#0B0A12' }}>
+      <rect x={left ? 104 : 0} y="0" width="56" height="90" fill="rgba(255,255,255,0.08)" />
+      <circle cx={left ? 58 : 102} cy="42" r="22" fill="none" stroke="rgba(240,178,74,0.45)" strokeWidth="1.5" />
+      <rect x={left ? 8 : 126} y="58" width="26" height="26" rx="3" fill="#F0B24A" />
+    </svg>
   )
 }
 

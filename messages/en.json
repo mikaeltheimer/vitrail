@@ -1167,7 +1167,23 @@
         "integration": "Embed on your website",
         "partage-donateur": "Donor shares"
       },
-      "provenanceAide": "Cash and seed donations aren’t counted here."
+      "provenanceAide": "Cash and seed donations aren’t counted here.",
+      "ecranReglages": {
+        "titre": "Screen settings",
+        "coin": "QR code",
+        "gauche": "Bottom left",
+        "droite": "Bottom right",
+        "coinAide": "Put the call to donate where the audience sees it best. On the left, the whole screen is mirrored: the donor band appears on the right.",
+        "presentation": "Stained glass presentation",
+        "presentationAide": "Between donor series: the whole stained glass, the organization’s name and the fundraiser.",
+        "montant": "Amount raised",
+        "montantAide": "In the presentation, with the number of donors.",
+        "montantMasque": "Hidden on your stained glass: it doesn’t appear on the screen either.",
+        "pourquoi": "Why give",
+        "pourquoiAide": "Your “Why give” text, large, with an enlarged QR code.",
+        "aide": "Donors are always shown. Open screens follow these settings within a few seconds, without anyone touching them.",
+        "enregistre": "Screen settings saved"
+      }
     },
     "plus": {
       "stripeEtat": "Stripe account:",

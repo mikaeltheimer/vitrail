@@ -9,7 +9,8 @@ import { createToken } from '@/lib/donations'
 import { fetchWhere, getDonorView, quoteConsentDates, recordDonation } from '@/lib/donations'
 import { CAMPAIGN_SLUG_RE, RESERVED_CAMPAIGN_SLUGS, forgetTenantCache, getOrg, getVitrail, orgBaseUrl, orgName, orgUrl } from '@/lib/tenant'
 import { goLive, practiceOf } from '@/lib/signup'
-import { setShowTotal } from '@/lib/atelier'
+import { setScreenSettings, setShowTotal } from '@/lib/atelier'
+import { parseScreen } from '@/lib/screen'
 import { acceptTerms, termsStatus } from '@/lib/terms'
 import { billingSummary } from '@/lib/billing'
 import { getIdentity, missingForLaunch } from '@/lib/identity'
@@ -135,6 +136,8 @@ export async function GET(request: NextRequest) {
     terms: t.tenant.org.practiceOf || t.tenant.org.showcase ? null : { ...(await termsStatus(t.tenant.org.id)), exempt: t.tenant.org.feeSchedule.model === 'exempt' },
     // Montant collecté affiché sur le vitrail permanent (toujours, s'il a un objectif)
     showTotal: perm.showTotal !== false,
+    // Réglages du grand écran (Diffuser › Écrans)
+    screen: perm.screen,
     published: !!(await getDb().from('organizations').select('published_at').eq('id', t.tenant.org.practiceOf ?? t.tenant.org.id).maybeSingle()).data?.published_at,
     summary: {
       totalCents: Number(vitrailTotals.get(perm.id)?.total_cents ?? 0),
@@ -582,6 +585,14 @@ export async function POST(request: NextRequest) {
     case 'setShowTotal': {
       if (typeof b.showTotal !== 'boolean') return fail('actionInconnue')
       const r = await setShowTotal(orgId, b.showTotal)
+      return r.ok ? NextResponse.json({ ok: true }) : fail('montantIndisponible')
+    }
+
+    // Réglages du grand écran (Diffuser › Écrans) : propriétaire ou bénévole, comme le reste de Diffuser
+    case 'setScreen': {
+      const value = parseScreen(b.screen)
+      if (!value) return fail('actionInconnue')
+      const r = await setScreenSettings(orgId, value)
       return r.ok ? NextResponse.json({ ok: true }) : fail('montantIndisponible')
     }
 
